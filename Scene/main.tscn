@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://bvgvswf7bv826" path="res://Scene/control.tscn" id="1_3amdw"]
 [ext_resource type="PackedScene" uid="uid://b1ui5menrwat5" path="res://Scene/mainpanle.tscn" id="1_ig7tw"]
+[ext_resource type="Script" path="res://Sctipt/DialogueDirector.gd" id="2_director"]
 
 [sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_2wwxx"]
 
@@ -19,6 +20,12 @@ visible = false
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 4.1741376, 0)
 
 [node name="Mainpanle" parent="." unique_id=1700195604 instance=ExtResource("1_ig7tw")]
+
+[node name="DialogueDirector" type="Node" parent="."]
+script = ExtResource("2_director")
+rules_path = "res://Text/DialogueEntries.json"
+panel_path = NodePath("../Mainpanle")
+auto_start_tag = "bunker_start"
 
 [node name="RigidBody3D" type="StaticBody3D" parent="." unique_id=96827456]
 

@@ -18,6 +18,12 @@ var _choice_just_selected: bool = false
 ## 结局横幅展示后，游戏层可用它感知结局
 signal dialogue_ended(ending_id: String)
 
+## 对话开始（含从外部重新启动）时发出，便于游戏层冻结角色输入
+signal dialogue_started(entry_name: String)
+
+## 面板加载完后自动播放的入口；留空则由外部显式调用 start_dialogue / DialogueDirector
+@export var auto_start_entry: String = ""
+
 ## 结局横幅展示后是否自动跳转到 next_scene（暂无目标场景，先保持 false）
 const AUTO_NEXT_SCENE: bool = false
 
@@ -31,6 +37,8 @@ const SPEAKER_COLOR_DEFAULT := Color(0.68, 0.68, 0.68)
 
 ## 结局已展示：锁住推进
 var _dialogue_over: bool = false
+## 当前是否有对话在播放（供外部判断是否冻结角色输入）
+var _active: bool = false
 ## 当前说话人立绘路径（已解析，暂未渲染）
 var _current_avatar: String = ""
 
@@ -39,9 +47,53 @@ func _ready() -> void:
 	var data = JsonHelper.read_json_file("res://Text/Text.json")
 	if data is Array:
 		dialogues = JsonHelper.parse_dialogue(data)
-		_show_dialogue(0)
+		if not auto_start_entry.is_empty():
+			start_dialogue(auto_start_entry)
 	else:
 		print("读取失败，JSON 顶层不是数组: ", data)
+
+# ===== 对外启动接口 =====
+
+## 从指定 DialogueName 开始播放；找不到返回 false
+func start_dialogue(entry_name: String) -> bool:
+	if entry_name.is_empty():
+		return false
+	var idx := _find_by_name(entry_name)
+	if idx == -1:
+		push_warning("找不到对话入口: " + entry_name)
+		return false
+	_reset_runtime()
+	_show_dialogue(idx)
+	dialogue_started.emit(entry_name)
+	return true
+
+## 播放某个 Scene（章节）的第一条对话（按数组顺序）
+func start_scene(scene_name: String) -> bool:
+	for i in dialogues.size():
+		if str(dialogues[i].get("scene", "")) == scene_name:
+			return start_dialogue(str(dialogues[i].get("dialogue_name", "")))
+	push_warning("找不到章节: " + scene_name)
+	return false
+
+## 停止当前对话并清掉运行时状态（UI 节点本身保留）
+func stop_dialogue() -> void:
+	_reset_runtime()
+	_active = false
+
+func is_active() -> bool:
+	return _active
+
+## 重新开始前清掉上一次的运行时残留
+func _reset_runtime() -> void:
+	if _typing_tween:
+		_typing_tween.kill()
+		_typing_tween = null
+	_typing = false
+	_choice_just_selected = false
+	_dialogue_over = false
+	_clear_choices()
+	if has_node("EndingBanner"):
+		$EndingBanner.hide()
 
 func _process(_delta: float) -> void:
 	# 手柄选中选项的那一帧跳过推进，避免把新台词立刻跳过
@@ -87,6 +139,7 @@ func _show_dialogue(index: int) -> void:
 	current_index = index
 	var d: Dictionary = dialogues[current_index]
 
+	_active = true
 	_dialogue_over = false
 	# 节点级 set：先于台词展示生效，本节点选项与后续节点都能读到
 	GameState.apply_effects(d.get("set", []))
