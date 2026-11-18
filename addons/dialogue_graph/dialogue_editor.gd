@@ -89,7 +89,7 @@ func _setup_dialogs() -> void:
 	_save_dialog.access = FileDialog.ACCESS_RESOURCES
 	_save_dialog.filters = PackedStringArray(["*.json ; JSON"])
 	_save_dialog.current_dir = "res://Text"
-	_save_dialog.current_file = "Text.json"
+	_save_dialog.current_file = current_path.get_file()
 	_save_dialog.file_selected.connect(_write_to)
 	add_child(_save_dialog)
 
@@ -100,6 +100,8 @@ func _setup_dialogs() -> void:
 	add_child(_close_dialog)
 
 func load_file(path: String) -> void:
+	if path.strip_edges().is_empty():
+		path = TEXT_PATH
 	var data = DialogueJson.read_file(path)
 	if not (data is Array):
 		status.text = "读取失败: " + path

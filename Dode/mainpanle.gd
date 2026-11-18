@@ -20,9 +20,16 @@ signal dialogue_ended(ending_id: String)
 
 ## 对话开始（含从外部重新启动）时发出，便于游戏层冻结角色输入
 signal dialogue_started(entry_name: String)
+## 一段对话正常结束（走到无 links/无选项/无结局的节点）时发出
+signal dialogue_finished(entry_name: String)
 
-## 面板加载完后自动播放的入口；留空则由外部显式调用 start_dialogue / DialogueDirector
+## 面板加载完后自动播放的入口；留空则由外部显式调用 start_dialogue
 @export var auto_start_entry: String = ""
+## 对话数据文件（换文件时改这里，或调用 load_dialogue_file）
+@export_file("*.json") var dialogue_path: String = "res://Text/Text.json"
+
+## 当前加载的对话文件（调试/换文件用）
+var current_dialogue_path: String = ""
 
 ## 结局横幅展示后是否自动跳转到 next_scene（暂无目标场景，先保持 false）
 const AUTO_NEXT_SCENE: bool = false
@@ -44,25 +51,38 @@ var _current_avatar: String = ""
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	var data = JsonHelper.read_json_file("res://Text/Text.json")
-	if data is Array:
-		dialogues = JsonHelper.parse_dialogue(data)
-		if not auto_start_entry.is_empty():
-			start_dialogue(auto_start_entry)
-	else:
-		print("读取失败，JSON 顶层不是数组: ", data)
+	add_to_group("dialogue_panel")
+	load_dialogue_file(dialogue_path)
+	if not auto_start_entry.is_empty() and not dialogues.is_empty():
+		start_dialogue(auto_start_entry)
 
 # ===== 对外启动接口 =====
+
+## 加载/切换对话数据文件；path 留空则用 dialogue_path
+func load_dialogue_file(path: String = "") -> bool:
+	var target := path.strip_edges()
+	if target.is_empty():
+		target = dialogue_path
+	var data = JsonHelper.read_json_file(target)
+	if not (data is Array):
+		print("对话数据读取失败: ", target)
+		return false
+	dialogues = JsonHelper.parse_dialogue(data)
+	current_dialogue_path = target
+	return true
 
 ## 从指定 DialogueName 开始播放；找不到返回 false
 func start_dialogue(entry_name: String) -> bool:
 	if entry_name.is_empty():
+		return false
+	if dialogues.is_empty() and not load_dialogue_file():
 		return false
 	var idx := _find_by_name(entry_name)
 	if idx == -1:
 		push_warning("找不到对话入口: " + entry_name)
 		return false
 	_reset_runtime()
+	show()
 	_show_dialogue(idx)
 	dialogue_started.emit(entry_name)
 	return true
@@ -75,10 +95,17 @@ func start_scene(scene_name: String) -> bool:
 	push_warning("找不到章节: " + scene_name)
 	return false
 
-## 停止当前对话并清掉运行时状态（UI 节点本身保留）
+## 结束当前对话：清运行时状态、隐藏面板、发 dialogue_finished
 func stop_dialogue() -> void:
+	if not _active:
+		return
+	var finished_name := ""
+	if current_index >= 0 and current_index < dialogues.size():
+		finished_name = str(dialogues[current_index].get("dialogue_name", ""))
 	_reset_runtime()
 	_active = false
+	hide()
+	dialogue_finished.emit(finished_name)
 
 func is_active() -> bool:
 	return _active
@@ -99,24 +126,40 @@ func _process(_delta: float) -> void:
 	# 手柄选中选项的那一帧跳过推进，避免把新台词立刻跳过
 	if _choice_just_selected:
 		_choice_just_selected = false
-	elif not _dialogue_over and InputManager.just_pressed(InputManager.ADVANCE):
+	elif _active and not _dialogue_over and InputManager.just_pressed(InputManager.ADVANCE):
 		_advance()
 
 # 空格/回车/手柄 A 键：打字中跳过，无选项时推进（有选项时由选项按钮接管）
 func _advance() -> void:
-	if _dialogue_over:
+	if not _active or _dialogue_over:
 		return
 	if _typing:
 		_skip_typing()
-	elif not _has_choices():
+	elif _has_choices():
+		return
+	elif _is_at_end():
+		stop_dialogue()
+	else:
 		_show_next()
+
+## 当前节点是不是自然的结束点：无结局、无下一句、无可见选项
+func _is_at_end() -> bool:
+	if current_index < 0 or current_index >= dialogues.size():
+		return true
+	var d: Dictionary = dialogues[current_index]
+	var ending = d.get("ending", {})
+	if ending is Dictionary and not ending.is_empty():
+		return false
+	if not str(d.get("links", "")).is_empty():
+		return false
+	return _get_visible_choices(d).is_empty()
 
 # 根据当前对话的 links 字段（下一条对话的名字）跳转
 func _show_next() -> void:
 	var current: Dictionary = dialogues[current_index]
 	var next_name: String = current["links"]
 	if next_name.is_empty():
-		print("对话结束")
+		stop_dialogue()
 		return
 	var next_index := _find_by_name(next_name)
 	if next_index == -1:
