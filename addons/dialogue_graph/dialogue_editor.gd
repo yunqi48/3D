@@ -26,6 +26,10 @@ var _edit_in_progress := false
 var _applying_snapshot := false
 var _text_undo_timer: Timer
 var _selected_node_index := -1
+## Shift 区间选择的锚点（上一次普通点击的节点下标）
+var _selection_anchor := -1
+## 当前是否处于框选状态（只有框选时才做边缘平移，避免干扰节点拖拽）
+var _box_selecting_view := false
 
 var _open_dialog: FileDialog
 var _save_dialog: FileDialog
@@ -313,14 +317,26 @@ func _refresh_undo_buttons() -> void:
 ## 全局 Ctrl+Z / Ctrl+Y（含 Ctrl+Shift+Z）：先于 TextEdit 的局部撤销执行，
 ## 保证撤销的是「对话词条编辑」而不是输入框内的字符。
 func _input(event: InputEvent) -> void:
-	# Shift+左键：GraphEdit 默认只对 Ctrl 做加选，这里补上"加入当前选择"
+	# 左键点击节点：记录 Shift 区间选择的锚点；Shift+点击按节点顺序选中整段
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed \
-				and mb.shift_pressed and not mb.is_command_or_control_pressed():
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if not mb.pressed:
+				_box_selecting_view = false
+				return
 			var local := graph_edit.get_local_mouse_position()
 			if graph_edit.get_rect().has_point(local):
-				_select_node_additive_at(local)
+				var target := _node_at_local(local)
+				if target != null:
+					_box_selecting_view = false
+					if mb.shift_pressed and not mb.is_command_or_control_pressed():
+						_select_range_to(target.node_index)
+					else:
+						_selection_anchor = target.node_index
+				else:
+					_box_selecting_view = true
+					if not mb.shift_pressed and not mb.is_command_or_control_pressed():
+						_selection_anchor = -1
 		return
 	if not (event is InputEventKey):
 		return
@@ -336,13 +352,16 @@ func _input(event: InputEvent) -> void:
 		_on_redo()
 		get_viewport().set_input_as_handled()
 
-## Shift+左键：把鼠标下的节点加入当前选择，不取消其他已选节点
-func _select_node_additive_at(local_pos: Vector2) -> bool:
-	var n := _node_at_local(local_pos)
-	if n == null:
-		return false
-	n.set_selected(true)
-	return true
+## Shift+左键：选中锚点到目标节点之间的所有对话（按数组顺序）
+func _select_range_to(target_idx: int) -> void:
+	if _selection_anchor < 0 or _selection_anchor >= graph.nodes.size():
+		_selection_anchor = target_idx
+	var lo := mini(_selection_anchor, target_idx)
+	var hi := maxi(_selection_anchor, target_idx)
+	for c in graph_edit.get_children():
+		if c is DialogueGraphNode:
+			c.set_selected(c.node_index >= lo and c.node_index <= hi)
+	status.text = "已选择 %d 个节点" % (hi - lo + 1)
 
 func _node_at_local(local_pos: Vector2) -> DialogueGraphNode:
 	for i in range(graph_edit.get_child_count() - 1, -1, -1):
@@ -354,9 +373,9 @@ func _node_at_local(local_pos: Vector2) -> DialogueGraphNode:
 			return c
 	return null
 
-## 框选/拖拽时鼠标靠近 GraphEdit 边缘 → 自动平移视图
+## 框选时鼠标靠近 GraphEdit 边缘 → 自动平移视图
 func _process(delta: float) -> void:
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if not _box_selecting_view or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		return
 	if _open_dialog.visible or _save_dialog.visible or _new_dialog.visible \
 			or _close_dialog.visible or _new_confirm.visible:
