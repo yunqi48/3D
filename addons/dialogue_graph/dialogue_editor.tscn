@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://b6rr6qvqdvkry"]
 
-[ext_resource type="Script" path="res://addons/dialogue_graph/dialogue_editor.gd" id="1_editor"]
+[ext_resource type="Script" uid="uid://bbkr888nc4equ" path="res://addons/dialogue_graph/dialogue_editor.gd" id="1_editor"]
 
-[node name="DialogueEditor" type="Control"]
+[node name="DialogueEditor" type="Control" unique_id=1291723646]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_editor")
 
-[node name="VBox" type="VBoxContainer" parent="."]
+[node name="VBox" type="VBoxContainer" parent="." unique_id=300700355]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,88 +19,89 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Toolbar" type="HBoxContainer" parent="VBox"]
+[node name="Toolbar" type="HBoxContainer" parent="VBox" unique_id=977313293]
 layout_mode = 2
 
-[node name="NewButton" type="Button" parent="VBox/Toolbar"]
+[node name="NewButton" type="Button" parent="VBox/Toolbar" unique_id=176842151]
 unique_name_in_owner = true
 layout_mode = 2
 text = "新建"
 
-[node name="OpenButton" type="Button" parent="VBox/Toolbar"]
+[node name="OpenButton" type="Button" parent="VBox/Toolbar" unique_id=1614235965]
 unique_name_in_owner = true
 layout_mode = 2
 text = "打开"
 
-[node name="SaveButton" type="Button" parent="VBox/Toolbar"]
+[node name="SaveButton" type="Button" parent="VBox/Toolbar" unique_id=65048844]
 unique_name_in_owner = true
 layout_mode = 2
 text = "保存"
 
-[node name="SaveAsButton" type="Button" parent="VBox/Toolbar"]
+[node name="SaveAsButton" type="Button" parent="VBox/Toolbar" unique_id=681464864]
 unique_name_in_owner = true
 layout_mode = 2
 text = "另存为"
 
-[node name="UndoButton" type="Button" parent="VBox/Toolbar"]
+[node name="UndoButton" type="Button" parent="VBox/Toolbar" unique_id=1296589151]
 unique_name_in_owner = true
 layout_mode = 2
+disabled = true
 text = "撤销"
-disabled = true
 
-[node name="RedoButton" type="Button" parent="VBox/Toolbar"]
+[node name="RedoButton" type="Button" parent="VBox/Toolbar" unique_id=1298563108]
 unique_name_in_owner = true
 layout_mode = 2
-text = "重做"
 disabled = true
+text = "重做"
 
-[node name="ValidateButton" type="Button" parent="VBox/Toolbar"]
+[node name="ValidateButton" type="Button" parent="VBox/Toolbar" unique_id=340978939]
 unique_name_in_owner = true
 layout_mode = 2
 text = "校验"
 
-[node name="AutoLayoutButton" type="Button" parent="VBox/Toolbar"]
+[node name="AutoLayoutButton" type="Button" parent="VBox/Toolbar" unique_id=1447394260]
 unique_name_in_owner = true
 layout_mode = 2
 text = "自动布局"
 
-[node name="CharactersButton" type="Button" parent="VBox/Toolbar"]
+[node name="CharactersButton" type="Button" parent="VBox/Toolbar" unique_id=1083973289]
 unique_name_in_owner = true
 layout_mode = 2
 text = "刷新角色"
 
-[node name="SearchEdit" type="LineEdit" parent="VBox/Toolbar"]
+[node name="SearchEdit" type="LineEdit" parent="VBox/Toolbar" unique_id=2010598540]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "跳转到 DialogueName"
 
-[node name="HSplit" type="HSplitContainer" parent="VBox"]
+[node name="HSplit" type="HSplitContainer" parent="VBox" unique_id=989206523]
 layout_mode = 2
 size_flags_vertical = 3
+split_offsets = PackedInt32Array(820)
 split_offset = 820
 
-[node name="GraphEdit" type="GraphEdit" parent="VBox/HSplit"]
+[node name="GraphEdit" type="GraphEdit" parent="VBox/HSplit" unique_id=487861796]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="InspectorScroll" type="ScrollContainer" parent="VBox/HSplit"]
-layout_mode = 2
+[node name="InspectorScroll" type="ScrollContainer" parent="VBox/HSplit" unique_id=939612846]
 custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
 
-[node name="Inspector" type="VBoxContainer" parent="VBox/HSplit/InspectorScroll"]
+[node name="Inspector" type="VBoxContainer" parent="VBox/HSplit/InspectorScroll" unique_id=215414964]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ErrorList" type="ItemList" parent="VBox"]
+[node name="ErrorList" type="ItemList" parent="VBox" unique_id=2091108834]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 120)
 layout_mode = 2
 
-[node name="Status" type="Label" parent="VBox"]
+[node name="Status" type="Label" parent="VBox" unique_id=1424428309]
 unique_name_in_owner = true
 layout_mode = 2
 text = "就绪"
