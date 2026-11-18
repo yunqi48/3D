@@ -1,5 +1,9 @@
 extends Control
 
+const SheetPanel = preload("res://addons/character_editor/sheet_panel.gd")
+const CreationWizard = preload("res://addons/character_editor/creation_wizard.gd")
+const SheetScript = preload("res://Sctipt/CoC/CharacterSheet.gd")
+
 ## 独立角色编辑器：读写 Text/Characters.json。
 ## - 保留未知字段（以后加人物属性不会丢）
 ## - 保存前校验 pid 唯一、名字非空
@@ -19,6 +23,7 @@ var _preview: TextureRect
 var _status: Label
 var _avatar_dialog: FileDialog
 var _reload_confirm: ConfirmationDialog
+var _sheet_panel
 
 
 func _ready() -> void:
@@ -93,10 +98,13 @@ func _build_ui() -> void:
 		list_btns.add_child(b)
 	left.add_child(list_btns)
 
-	# 右：表单 + 立绘预览
+	# 右：Tab（基础 / 调查员）
+	var tabs := TabContainer.new()
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(tabs)
 	var right := VBoxContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	split.add_child(right)
+	right.name = "基础"
+	tabs.add_child(right)
 
 	_pid = SpinBox.new()
 	_pid.min_value = 1
@@ -148,6 +156,14 @@ func _build_ui() -> void:
 		_update_preview())
 	add_child(_avatar_dialog)
 
+	_sheet_panel = SheetPanel.new()
+	_sheet_panel.name = "调查员"
+	_sheet_panel.changed.connect(func() -> void:
+		dirty = true
+		_status.text = "未保存")
+	_sheet_panel.create_requested.connect(_open_creation_wizard)
+	tabs.add_child(_sheet_panel)
+
 	_reload_confirm = ConfirmationDialog.new()
 	_reload_confirm.title = "未保存的修改"
 	_reload_confirm.dialog_text = "有未保存的修改，确定重新加载角色表吗？"
@@ -186,6 +202,8 @@ func _clear_form() -> void:
 	_color.color = Color.WHITE
 	_avatar.text = ""
 	_preview.texture = null
+	if _sheet_panel != null:
+		_sheet_panel.setup({})
 	_updating = false
 
 
@@ -200,6 +218,8 @@ func _fill_form() -> void:
 	_avatar.text = str(c.get("avatar", ""))
 	_updating = false
 	_update_preview()
+	if _sheet_panel != null:
+		_sheet_panel.setup(c)
 
 
 func _write() -> void:
@@ -259,6 +279,21 @@ func _move_current(dir: int) -> void:
 	_refresh_list(to)
 
 
+func _open_creation_wizard() -> void:
+	if current < 0 or current >= characters.size():
+		return
+	var idx := current
+	var wizard = CreationWizard.new()
+	add_child(wizard)
+	wizard.created.connect(func(sheet: Dictionary) -> void:
+		characters[idx]["sheet"] = sheet
+		if idx == current:
+			_sheet_panel.setup(characters[idx])
+		dirty = true
+		_status.text = "角色卡已生成（未保存）")
+	wizard.popup_centered(Vector2i(900, 700))
+
+
 func _on_save() -> void:
 	var seen := {}
 	for c in characters:
@@ -273,6 +308,19 @@ func _on_save() -> void:
 		if str(c.get("name", "")).strip_edges().is_empty():
 			_status.text = "保存失败：名字不能为空"
 			return
+	var player_count := 0
+	for c in characters:
+		if c is Dictionary and bool(c.get("is_player", false)):
+			player_count += 1
+		if c is Dictionary and c.get("sheet") is Dictionary:
+			var sheet = SheetScript.from_dict(c)
+			var errors: Array = sheet.validate() if sheet != null else ["角色卡无效"]
+			if not errors.is_empty():
+				_status.text = "保存失败：" + str(errors[0])
+				return
+	if player_count > 1:
+		_status.text = "保存失败：只能有一个玩家角色"
+		return
 	if CharacterDB.save_all(characters):
 		dirty = false
 		_status.text = "已保存 %d 个角色 → %s" % [characters.size(), CharacterDB.PATH]

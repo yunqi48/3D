@@ -39,6 +39,8 @@ func skills() -> Dictionary:
 
 
 func skill_value(skill_name: String) -> int:
+	if skill_name == "信用评级":
+		return int(sheet().get("credit_rating", 0))
 	var allocated: Dictionary = skills()
 	if allocated.has(skill_name):
 		return int(allocated[skill_name])

@@ -9,6 +9,7 @@ func run(t) -> void:
 		"occupation": "记者",
 		"characteristics": {"STR": 50, "CON": 50, "SIZ": 60, "DEX": 60, "APP": 50, "INT": 70, "POW": 55, "EDU": 75},
 		"luck": 55,
+		"credit_rating": 20,
 		"skills": {"侦查": 45},
 	}
 	var s := CharacterSheet.from_dict({"sheet": raw})
@@ -17,6 +18,7 @@ func run(t) -> void:
 	t.expect(s.skill_value("聆听"), 20, "未分配技能回退基础值")
 	t.expect(s.skill_value("母语"), 75, "母语 = EDU")
 	t.expect(s.skill_value("闪避"), 30, "闪避 = DEX/2")
+	t.expect(s.skill_value("信用评级"), 20, "信用评级取 credit_rating")
 	t.expect(s.derived()["HP"], 11, "HP 派生")
 	t.expect(s.derived()["SAN"], 55, "SAN 派生")
 	t.expect(s.validate(), [], "合法角色卡无错误")
