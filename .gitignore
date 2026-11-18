@@ -13,3 +13,7 @@
 
 # SDL 陀螺仪插件压缩包（已解压到 addons/godot-sdl-gyro/，源压缩包不入库）
 /addons/godot-sdl-gyro-addon.zip
+
+# GDExtension 热重载临时文件
+~*.dll
+*.TMP
