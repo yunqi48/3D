@@ -5,6 +5,9 @@ const NODE_SCRIPT := preload("res://addons/dialogue_graph/dialogue_node.gd")
 const MINIMAP := true
 ## 撤销步数上限（需求是至少能撤销前 10 步；这里放宽到 50）
 const MAX_UNDO_STEPS := 50
+## 框选/拖拽时鼠标靠近视口边缘的自动平移
+const EDGE_MARGIN := 28.0
+const EDGE_PAN_SPEED := 900.0
 
 const PREVIEW_COLORS := {
 	1: "7fb3ff",
@@ -26,6 +29,8 @@ var _selected_node_index := -1
 
 var _open_dialog: FileDialog
 var _save_dialog: FileDialog
+var _new_dialog: FileDialog
+var _new_confirm: ConfirmationDialog
 var _close_dialog: ConfirmationDialog
 
 @onready var graph_edit: GraphEdit = %GraphEdit
@@ -51,6 +56,7 @@ func _ready() -> void:
 	graph_edit.popup_request.connect(_on_popup_request)
 	error_list.item_selected.connect(_on_error_selected)
 
+	%NewButton.pressed.connect(_on_new)
 	%OpenButton.pressed.connect(_on_open)
 	%SaveButton.pressed.connect(_on_save)
 	%SaveAsButton.pressed.connect(_on_save_as)
@@ -76,6 +82,21 @@ func _ready() -> void:
 	load_file(current_path)
 
 func _setup_dialogs() -> void:
+	_new_dialog = FileDialog.new()
+	_new_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	_new_dialog.access = FileDialog.ACCESS_RESOURCES
+	_new_dialog.filters = PackedStringArray(["*.json ; JSON"])
+	_new_dialog.current_dir = "res://Text"
+	_new_dialog.current_file = "NewDialogue.json"
+	_new_dialog.file_selected.connect(_create_new_file)
+	add_child(_new_dialog)
+
+	_new_confirm = ConfirmationDialog.new()
+	_new_confirm.title = "未保存的修改"
+	_new_confirm.dialog_text = "当前对话有未保存的修改，仍要新建吗？"
+	_new_confirm.confirmed.connect(_open_new_dialog)
+	add_child(_new_confirm)
+
 	_open_dialog = FileDialog.new()
 	_open_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	_open_dialog.access = FileDialog.ACCESS_RESOURCES
@@ -292,6 +313,15 @@ func _refresh_undo_buttons() -> void:
 ## 全局 Ctrl+Z / Ctrl+Y（含 Ctrl+Shift+Z）：先于 TextEdit 的局部撤销执行，
 ## 保证撤销的是「对话词条编辑」而不是输入框内的字符。
 func _input(event: InputEvent) -> void:
+	# Shift+左键：GraphEdit 默认只对 Ctrl 做加选，这里补上"加入当前选择"
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed \
+				and mb.shift_pressed and not mb.is_command_or_control_pressed():
+			var local := graph_edit.get_local_mouse_position()
+			if graph_edit.get_rect().has_point(local):
+				_select_node_additive_at(local)
+		return
 	if not (event is InputEventKey):
 		return
 	var k := event as InputEventKey
@@ -305,6 +335,49 @@ func _input(event: InputEvent) -> void:
 	elif k.keycode == KEY_Y or (k.keycode == KEY_Z and k.shift_pressed):
 		_on_redo()
 		get_viewport().set_input_as_handled()
+
+## Shift+左键：把鼠标下的节点加入当前选择，不取消其他已选节点
+func _select_node_additive_at(local_pos: Vector2) -> bool:
+	var n := _node_at_local(local_pos)
+	if n == null:
+		return false
+	n.set_selected(true)
+	return true
+
+func _node_at_local(local_pos: Vector2) -> DialogueGraphNode:
+	for i in range(graph_edit.get_child_count() - 1, -1, -1):
+		var c := graph_edit.get_child(i) as DialogueGraphNode
+		if c == null or not c.visible:
+			continue
+		var local: Vector2 = (local_pos - c.position) / graph_edit.zoom
+		if Rect2(Vector2.ZERO, c.size).has_point(local):
+			return c
+	return null
+
+## 框选/拖拽时鼠标靠近 GraphEdit 边缘 → 自动平移视图
+func _process(delta: float) -> void:
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	if _open_dialog.visible or _save_dialog.visible or _new_dialog.visible \
+			or _close_dialog.visible or _new_confirm.visible:
+		return
+	var local := graph_edit.get_local_mouse_position()
+	var sz := graph_edit.size
+	if local.x < 0.0 or local.y < 0.0 or local.x > sz.x or local.y > sz.y:
+		return
+	var dir := Vector2.ZERO
+	if local.x < EDGE_MARGIN:
+		dir.x = -1.0
+	elif local.x > sz.x - EDGE_MARGIN:
+		dir.x = 1.0
+	if local.y < EDGE_MARGIN:
+		dir.y = -1.0
+	elif local.y > sz.y - EDGE_MARGIN:
+		dir.y = 1.0
+	if dir == Vector2.ZERO:
+		return
+	var offset := graph_edit.scroll_offset + dir * EDGE_PAN_SPEED * delta
+	graph_edit.scroll_offset = Vector2(maxf(0.0, offset.x), maxf(0.0, offset.y))
 
 func _clear_inspector() -> void:
 	for c in inspector.get_children():
@@ -1017,6 +1090,42 @@ func _on_end_node_move() -> void:
 		if c is DialogueGraphNode:
 			graph.set_position(c.node_index, c.position_offset)
 	_commit_edit("移动节点")
+
+func _on_new() -> void:
+	if dirty:
+		_new_confirm.popup_centered()
+	else:
+		_open_new_dialog()
+
+func _open_new_dialog() -> void:
+	_new_dialog.current_dir = "res://Text"
+	_new_dialog.current_file = "NewDialogue.json"
+	_new_dialog.popup_centered(Vector2i(900, 600))
+
+func _create_new_file(path: String) -> void:
+	var base := path.get_file().get_basename().to_snake_case()
+	if base.is_empty():
+		base = "NewScene"
+	var data: Array = [{
+		"Scene": base,
+		"DialogueName": "%s.001" % base,
+		"attributes": {"name": "", "pid": 1},
+		"content": "",
+		"links": null,
+		"_editor": {"pos": [0, 0]},
+	}]
+	if not DialogueJson.save(path, data):
+		status.text = "新建失败: " + path
+		return
+	graph = DialogueGraph.from_array(data)
+	current_path = path
+	undo_redo.clear_history()
+	_edit_in_progress = false
+	_saved_snapshot = _snapshot()
+	dirty = false
+	_refresh_undo_buttons()
+	_rebuild()
+	status.text = "已新建: " + path
 
 func _on_open() -> void:
 	_open_dialog.current_dir = current_path.get_base_dir()
