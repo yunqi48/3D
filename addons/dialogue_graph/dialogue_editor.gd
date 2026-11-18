@@ -868,7 +868,7 @@ func _build_condition_row(c: Dictionary, cond_i: int) -> void:
 	idx_label.text = "%d." % (cond_i + 1)
 	row.add_child(idx_label)
 
-	var types := ["flag", "num", "str"]
+	var types := ["flag", "num", "str", "skill", "stat"]
 	var type_opt := OptionButton.new()
 	for t in types:
 		type_opt.add_item(t)
@@ -879,7 +879,7 @@ func _build_condition_row(c: Dictionary, cond_i: int) -> void:
 	var var_edit := LineEdit.new()
 	var_edit.text = vname
 	var_edit.custom_minimum_size = Vector2(80, 0)
-	var_edit.tooltip_text = "变量名（蛇形命名，如 has_chip）"
+	var_edit.tooltip_text = "技能名（如 侦查）" if vtype == "skill" else ("属性/派生值（STR、HP、SAN、LUCK）" if vtype == "stat" else "变量名（蛇形命名，如 has_chip）")
 	row.add_child(var_edit)
 
 	var ops := ["==", "!=", ">", "<", ">=", "<="]
@@ -959,7 +959,7 @@ func _parse_cond_value(type: String, text: String):
 	match type:
 		"flag":
 			return t.to_lower() == "true"
-		"num":
+		"num", "skill", "stat":
 			if t.is_valid_int():
 				return int(t)
 			return t.to_float()
@@ -975,7 +975,7 @@ func _default_cond_value(type: String):
 	match type:
 		"flag":
 			return true
-		"num":
+		"num", "skill", "stat":
 			return 0
 		_:
 			return ""
@@ -1028,26 +1028,26 @@ func _build_set_row(target: Dictionary, set_i: int) -> void:
 	idx_label.text = "%d." % (set_i + 1)
 	row.add_child(idx_label)
 
-	var types := ["flag", "num", "str"]
+	var types := ["flag", "num", "str", "check"]
 	var type_opt := OptionButton.new()
 	for t in types:
 		type_opt.add_item(t)
 	type_opt.select(maxi(0, types.find(vtype)))
-	type_opt.tooltip_text = "变量类型"
+	type_opt.tooltip_text = "类型：flag/num/str 改变量；check 做技能检定"
 	row.add_child(type_opt)
 
 	var var_edit := LineEdit.new()
 	var_edit.text = vname
 	var_edit.custom_minimum_size = Vector2(80, 0)
-	var_edit.tooltip_text = "变量名（蛇形命名）"
+	var_edit.tooltip_text = "技能名" if vtype == "check" else "变量名（蛇形命名）"
 	row.add_child(var_edit)
 
-	var ops := ["set", "add", "toggle"]
+	var ops := ["regular", "hard", "extreme"] if vtype == "check" else ["set", "add", "toggle"]
 	var op_opt := OptionButton.new()
 	for o in ops:
 		op_opt.add_item(o)
 	op_opt.select(maxi(0, ops.find(vop)))
-	op_opt.tooltip_text = "set=赋值 / add=数字加 / toggle=flag 翻转"
+	op_opt.tooltip_text = "检定难度" if vtype == "check" else "set=赋值 / add=数字加 / toggle=flag 翻转"
 	row.add_child(op_opt)
 
 	var val_edit := LineEdit.new()
@@ -1064,11 +1064,21 @@ func _build_set_row(target: Dictionary, set_i: int) -> void:
 
 	type_opt.item_selected.connect(func(idx: int) -> void:
 		_begin_edit()
-		while item.size() < 3:
-			item.append(null)
-		item[0] = types[idx]
-		if item.size() > 3:
-			item[3] = _default_cond_value(types[idx])
+		var new_type: String = types[idx]
+		if new_type == "check":
+			item.resize(4)
+			item[0] = "check"
+			if item[1] == null or str(item[1]).strip_edges().is_empty():
+				item[1] = "侦查"
+			item[2] = "regular"
+			if item[3] == null or str(item[3]).strip_edges().is_empty():
+				item[3] = "check_result"
+		else:
+			while item.size() < 4:
+				item.append(null)
+			item[0] = new_type
+			item[2] = "set"
+			item[3] = _default_cond_value(new_type)
 		_rebuild_keep_selection()
 		_commit_edit("修改状态类型"))
 
@@ -1078,7 +1088,12 @@ func _build_set_row(target: Dictionary, set_i: int) -> void:
 		while item.size() < 3:
 			item.append(null)
 		item[2] = new_op
-		if new_op == "toggle":
+		if str(item[0]) == "check":
+			while item.size() < 4:
+				item.append(null)
+			if item[3] == null or str(item[3]).is_empty():
+				item[3] = "check_result"
+		elif new_op == "toggle":
 			item.resize(3)   # toggle 是 3 元素，不带值
 		else:
 			while item.size() < 4:
