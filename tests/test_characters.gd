@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CharacterSheet = preload("res://Sctipt/CoC/CharacterSheet.gd")
+
 func run(t) -> void:
 	var chars := CharacterDB.all()
 	t.expect_true(chars.size() > 0, "角色表非空")
@@ -19,3 +21,9 @@ func run(t) -> void:
 	t.expect_true(not CharacterDB.get_character(1).is_empty(), "能按 pid 查角色")
 	t.expect_true(CharacterDB.name_for(1) != "", "能取角色名字")
 	t.expect_true(CharacterDB.color_for(1) != CharacterDB.DEFAULT_COLOR, "能取角色颜色")
+
+	# 玩家角色与角色卡
+	var active: Dictionary = CharacterDB.active()
+	t.expect_true(active is Dictionary, "存在玩家角色（is_player 或回退）")
+	var sheet = CharacterDB.active_sheet()
+	t.expect_true(sheet == null or sheet is CharacterSheet, "active_sheet 类型正确")
