@@ -1,0 +1,79 @@
+[
+  {
+    "_comment": "被动检定示例：进入节点、台词打完后自动掷「聆听」，成功/失败各走一个节点，再汇合。",
+    "Scene": "Demo",
+    "DialogueName": "Demo.001",
+    "attributes": {"name": "叙述", "pid": 1},
+    "content": "走廊尽头传来微弱的抓挠声。你停下脚步，侧耳倾听。",
+    "links": "Demo.002",
+    "check": {
+      "skill": "聆听",
+      "difficulty": "regular",
+      "bonus": 0,
+      "penalty": 0,
+      "success": "Demo.001a",
+      "failure": "Demo.001b"
+    }
+  },
+  {
+    "Scene": "Demo",
+    "DialogueName": "Demo.001a",
+    "attributes": {"name": "叙述", "pid": 1},
+    "content": "你听清了：声音来自通风管道，管壁里有东西在缓慢爬行。",
+    "links": "Demo.002"
+  },
+  {
+    "Scene": "Demo",
+    "DialogueName": "Demo.001b",
+    "attributes": {"name": "叙述", "pid": 1},
+    "content": "你什么也没听见，只有自己的心跳。",
+    "links": "Demo.002"
+  },
+  {
+    "_comment": "主动检定示例：选项「搜查书桌（侦查）」点选后才掷骰；另一个选项直接离开。",
+    "Scene": "Demo",
+    "DialogueName": "Demo.002",
+    "attributes": {"name": "叙述", "pid": 1},
+    "content": "房间中央有一张落满灰尘的书桌。",
+    "links": null,
+    "choices": [
+      {
+        "text": "搜查书桌（侦查）",
+        "links": null,
+        "check": {
+          "skill": "侦查",
+          "difficulty": "regular",
+          "bonus": 0,
+          "penalty": 0,
+          "success": "Demo.002a",
+          "failure": "Demo.002b"
+        }
+      },
+      {
+        "text": "离开房间",
+        "links": "Demo.003"
+      }
+    ]
+  },
+  {
+    "Scene": "Demo",
+    "DialogueName": "Demo.002a",
+    "attributes": {"name": "叙述", "pid": 1},
+    "content": "你在抽屉夹层里找到一本受潮的日记。",
+    "links": "Demo.003"
+  },
+  {
+    "Scene": "Demo",
+    "DialogueName": "Demo.002b",
+    "attributes": {"name": "叙述", "pid": 1},
+    "content": "你翻了半天，只找到灰尘和一只死去的飞蛾。",
+    "links": "Demo.003"
+  },
+  {
+    "Scene": "Demo",
+    "DialogueName": "Demo.003",
+    "attributes": {"name": "叙述", "pid": 1},
+    "content": "演示结束。",
+    "links": null
+  }
+]

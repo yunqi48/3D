@@ -4,6 +4,8 @@ extends GraphNode
 const DEF_COLOR := Color("9aa0a6")
 const CHOICE_COLOR := Color("e0a44c")
 const DEAD_COLOR := Color("c05050")
+const OK_COLOR := Color("7fd88f")
+const FAIL_COLOR := Color("ff6b6b")
 
 var graph: DialogueGraph
 var node_index := -1
@@ -52,12 +54,30 @@ func refresh() -> void:
 
 func _output_rows() -> Array:
 	var d: Dictionary = graph.nodes[node_index]
+	# 节点级检定（被动）：两个出口
+	if graph.has_check(node_index):
+		var s := graph.check_target(node_index, "success")
+		var f := graph.check_target(node_index, "failure")
+		return [
+			{"label": "✓ 成功→ " + ("未连接" if s.is_empty() else s), "color": OK_COLOR, "port": true, "outcome": "success"},
+			{"label": "✗ 失败→ " + ("未连接" if f.is_empty() else f), "color": FAIL_COLOR, "port": true, "outcome": "failure"},
+		]
 	if graph.has_choices(node_index):
 		var rows: Array = []
 		var choices: Array = d.get("choices", [])
 		for ci in choices.size():
 			var t := str(choices[ci].get("text", ""))
-			rows.append({"label": "选项%d：%s" % [ci + 1, _short(t, 12)], "color": CHOICE_COLOR, "port": true})
+			var cc := graph.check_of_choice(node_index, ci)
+			if not cc.is_empty():
+				var cs := graph.check_target_of_choice(node_index, ci, "success")
+				var cf := graph.check_target_of_choice(node_index, ci, "failure")
+				rows.append({"label": "选项%d ✓→ %s" % [ci + 1, "未连接" if cs.is_empty() else cs],
+					"color": OK_COLOR, "port": true, "choice_index": ci, "outcome": "success"})
+				rows.append({"label": "选项%d ✗→ %s" % [ci + 1, "未连接" if cf.is_empty() else cf],
+					"color": FAIL_COLOR, "port": true, "choice_index": ci, "outcome": "failure"})
+			else:
+				rows.append({"label": "选项%d：%s" % [ci + 1, _short(t, 12)],
+					"color": CHOICE_COLOR, "port": true, "choice_index": ci})
 		return rows
 	var target := graph.links_of(node_index)
 	# 结局节点是真正的终点；其余节点即使是新建/未连接，也保留「下一条」输出口，

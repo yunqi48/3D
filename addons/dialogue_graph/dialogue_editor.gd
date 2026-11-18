@@ -2,6 +2,7 @@ extends Control
 
 const TEXT_PATH := "res://Text/Text.json"
 const NODE_SCRIPT := preload("res://addons/dialogue_graph/dialogue_node.gd")
+const CoCData = preload("res://Sctipt/CoC/CoCData.gd")
 const MINIMAP := true
 ## 撤销步数上限（需求是至少能撤销前 10 步；这里放宽到 50）
 const MAX_UNDO_STEPS := 50
@@ -183,13 +184,22 @@ func _rebuild_keep_selection() -> void:
 		_restore_selection(keep)
 
 func _link_node(n: DialogueGraphNode, i: int) -> void:
-	for e in graph.edges_of(i):
-		var to := graph.index_of(e.target)
-		if to < 0:
-			continue
-		# GraphEdit 的 from_port 是“输出口序号”（从 0 起），不是 GraphNode 的 slot 行号。
-		var from_port: int = int(e.choice_index) if e.kind == "choice" else 0
-		graph_edit.connect_node(n.name, from_port, "N_%d" % to, 0)
+	var port := 0
+	for row in _port_rows(n):
+		var target := graph.target_for_row(i, row)
+		var to := graph.index_of(target)
+		if to >= 0:
+			graph_edit.connect_node(n.name, port, "N_%d" % to, 0)
+		port += 1
+
+
+## GraphEdit 的 from_port 是“启用的输出口序号”，与 _output_rows 的行号不一定一致。
+func _port_rows(n: DialogueGraphNode) -> Array:
+	var out: Array = []
+	for row in n._output_rows():
+		if bool(row.get("port", false)):
+			out.append(row)
+	return out
 
 func _refresh_status() -> void:
 	status.text = "%d 节点 | %s%s" % [
@@ -206,16 +216,16 @@ func _on_connection_request(from_node: StringName, from_port: int, to_node: Stri
 	if src == null or dst == null:
 		return
 	var target := graph.get_name_at(dst.node_index)
+	var rows := _port_rows(src)
+	if from_port < 0 or from_port >= rows.size():
+		return
 	_begin_edit()
 	# 对话语义：一个输出口只能指向一个目标，先断掉同口的旧连线。
 	for c in graph_edit.get_connection_list():
 		if StringName(c.from_node) == from_node and int(c.from_port) == from_port:
 			graph_edit.disconnect_node(StringName(c.from_node), int(c.from_port),
 				StringName(c.to_node), int(c.to_port))
-	if graph.has_choices(src.node_index):
-		graph.set_choice_links(src.node_index, from_port, target)
-	else:
-		graph.set_links(src.node_index, target)
+	_write_row_target(src.node_index, rows[from_port], target)
 	graph_edit.connect_node(from_node, from_port, to_node, to_port)
 	src.refresh()
 	_commit_edit("连接节点")
@@ -224,14 +234,26 @@ func _on_disconnection_request(from_node: StringName, from_port: int, to_node: S
 	var src := _node_by_name(from_node)
 	if src == null:
 		return
+	var rows := _port_rows(src)
+	if from_port < 0 or from_port >= rows.size():
+		return
 	_begin_edit()
-	if graph.has_choices(src.node_index):
-		graph.set_choice_links(src.node_index, from_port, "")
-	else:
-		graph.set_links(src.node_index, "")
+	_write_row_target(src.node_index, rows[from_port], "")
 	graph_edit.disconnect_node(from_node, from_port, to_node, to_port)
 	src.refresh()
 	_commit_edit("断开连接")
+
+
+func _write_row_target(node_index: int, row: Dictionary, target: String) -> void:
+	if row.has("outcome"):
+		if row.has("choice_index"):
+			graph.set_choice_check_target(node_index, int(row["choice_index"]), str(row["outcome"]), target)
+		else:
+			graph.set_check_target(node_index, str(row["outcome"]), target)
+	elif row.has("choice_index"):
+		graph.set_choice_links(node_index, int(row["choice_index"]), target)
+	else:
+		graph.set_links(node_index, target)
 
 func _node_by_name(n: StringName) -> DialogueGraphNode:
 	var c := graph_edit.get_node_or_null(NodePath(n))
@@ -584,6 +606,9 @@ func _build_inspector(n: DialogueGraphNode) -> void:
 		_mark_dirty()
 	_field("links", graph.links_of(i), links_commit, not graph.has_choices(i))
 
+	# 节点级检定：进入节点后自动掷（被动），成功/失败两个出口
+	_build_check_editor(d, "节点检定（进入自动掷，被动）")
+
 	# pid 下拉
 	var pid_row := HBoxContainer.new()
 	var pid_label := Label.new()
@@ -743,6 +768,8 @@ func _build_inspector(n: DialogueGraphNode) -> void:
 			_build_condition_editor(c)
 			# 选项级 set：点选后修改状态
 			_build_set_editor(c, "点选后改状态")
+			# 选项级检定：点选后才掷（主动）
+			_build_check_editor(c, "选项检定（点选后掷，主动）")
 			var del := Button.new()
 			del.text = "删除选项 %d" % (ci + 1)
 			del.pressed.connect(func() -> void:
@@ -979,6 +1006,116 @@ func _default_cond_value(type: String):
 			return 0
 		_:
 			return ""
+
+# ---------- check（检定）编辑 ----------
+
+func _build_check_editor(target: Dictionary, header_text: String) -> void:
+	var header := Label.new()
+	header.text = "  " + header_text
+	inspector.add_child(header)
+
+	var raw = target.get("check", {})
+	var enabled: bool = raw is Dictionary and not raw.is_empty()
+	var toggle := CheckBox.new()
+	toggle.text = "启用检定"
+	toggle.button_pressed = enabled
+	toggle.tooltip_text = "成功/失败各一个出口；目标留空时回退 links"
+	toggle.toggled.connect(func(on: bool) -> void:
+		_begin_edit()
+		if on:
+			target["check"] = {"skill": "侦查", "difficulty": "regular", "bonus": 0, "penalty": 0, "success": "", "failure": ""}
+		else:
+			target.erase("check")
+		_rebuild_keep_selection()
+		_commit_edit("切换检定"))
+	inspector.add_child(toggle)
+	if not enabled:
+		return
+
+	var check: Dictionary = raw
+
+	var skill_row := HBoxContainer.new()
+	inspector.add_child(skill_row)
+	var skill_label := Label.new()
+	skill_label.text = "技能"
+	skill_label.custom_minimum_size = Vector2(44, 0)
+	skill_row.add_child(skill_label)
+	var skill_opt := OptionButton.new()
+	skill_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var names: Array = []
+	for n in CoCData.skills():
+		names.append(str(n))
+	names.sort()
+	for n in names:
+		skill_opt.add_item(n)
+	var current := str(check.get("skill", "侦查"))
+	var current_index: int = names.find(current)
+	if current_index < 0:
+		names.append(current)
+		skill_opt.add_item(current)
+		current_index = names.size() - 1
+	skill_opt.select(current_index)
+	skill_opt.item_selected.connect(func(idx: int) -> void:
+		_begin_edit()
+		check["skill"] = names[idx]
+		_commit_edit("修改检定技能"))
+	skill_row.add_child(skill_opt)
+
+	var diff_row := HBoxContainer.new()
+	inspector.add_child(diff_row)
+	var diff_label := Label.new()
+	diff_label.text = "难度"
+	diff_label.custom_minimum_size = Vector2(44, 0)
+	diff_row.add_child(diff_label)
+	var difficulties := ["regular", "hard", "extreme"]
+	var diff_opt := OptionButton.new()
+	for d in difficulties:
+		diff_opt.add_item(d)
+	diff_opt.select(maxi(0, difficulties.find(str(check.get("difficulty", "regular")))))
+	diff_opt.item_selected.connect(func(idx: int) -> void:
+		_begin_edit()
+		check["difficulty"] = difficulties[idx]
+		_commit_edit("修改检定难度"))
+	diff_row.add_child(diff_opt)
+
+	var mod_row := HBoxContainer.new()
+	inspector.add_child(mod_row)
+	var bonus_label := Label.new()
+	bonus_label.text = "奖励"
+	bonus_label.custom_minimum_size = Vector2(44, 0)
+	mod_row.add_child(bonus_label)
+	var bonus := SpinBox.new()
+	bonus.min_value = -2
+	bonus.max_value = 2
+	bonus.value = int(check.get("bonus", 0))
+	bonus.value_changed.connect(func(v: float) -> void:
+		_begin_edit()
+		check["bonus"] = int(v)
+		_commit_edit("修改奖励骰"))
+	mod_row.add_child(bonus)
+	var penalty_label := Label.new()
+	penalty_label.text = "惩罚"
+	penalty_label.custom_minimum_size = Vector2(44, 0)
+	mod_row.add_child(penalty_label)
+	var penalty := SpinBox.new()
+	penalty.min_value = -2
+	penalty.max_value = 2
+	penalty.value = int(check.get("penalty", 0))
+	penalty.value_changed.connect(func(v: float) -> void:
+		_begin_edit()
+		check["penalty"] = int(v)
+		_commit_edit("修改惩罚骰"))
+	mod_row.add_child(penalty)
+
+	_field("成功目标", str(check.get("success", "")), func(t: String) -> void:
+		_begin_edit()
+		check["success"] = t.strip_edges()
+		_mark_dirty())
+	_field("失败目标", str(check.get("failure", "")), func(t: String) -> void:
+		_begin_edit()
+		check["failure"] = t.strip_edges()
+		_mark_dirty())
+
 
 # ---------- set（状态修改）编辑 ----------
 

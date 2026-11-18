@@ -46,6 +46,84 @@ func links_of(i: int) -> String:
 	var l = nodes[i].get("links", "")
 	return "" if l == null else str(l)
 
+
+func check_of(i: int) -> Dictionary:
+	if i < 0 or i >= nodes.size():
+		return {}
+	var c = nodes[i].get("check", {})
+	return c if c is Dictionary and not c.is_empty() else {}
+
+
+func has_check(i: int) -> bool:
+	return not check_of(i).is_empty()
+
+
+func check_target(i: int, outcome: String) -> String:
+	var c := check_of(i)
+	if c.is_empty():
+		return ""
+	var t = c.get(outcome, "")
+	return "" if t == null else str(t)
+
+
+func set_check_target(i: int, outcome: String, target: String) -> void:
+	if i < 0 or i >= nodes.size() or not nodes[i].get("check") is Dictionary:
+		return
+	var c: Dictionary = nodes[i]["check"]
+	c[outcome] = null if target.is_empty() else target
+
+
+func check_of_choice(i: int, choice_index: int) -> Dictionary:
+	if i < 0 or i >= nodes.size() or not has_choices(i):
+		return {}
+	var choices: Array = nodes[i].get("choices", [])
+	if choice_index < 0 or choice_index >= choices.size():
+		return {}
+	var c = choices[choice_index].get("check", {})
+	return c if c is Dictionary and not c.is_empty() else {}
+
+
+func check_target_of_choice(i: int, choice_index: int, outcome: String) -> String:
+	var c := check_of_choice(i, choice_index)
+	if c.is_empty():
+		return ""
+	var t = c.get(outcome, "")
+	return "" if t == null else str(t)
+
+
+func set_choice_check_target(i: int, choice_index: int, outcome: String, target: String) -> void:
+	if i < 0 or i >= nodes.size() or not has_choices(i):
+		return
+	var choices: Array = nodes[i]["choices"]
+	if choice_index < 0 or choice_index >= choices.size():
+		return
+	var c = choices[choice_index].get("check", {})
+	if not (c is Dictionary):
+		return
+	c[outcome] = null if target.is_empty() else target
+
+
+func choice_links_of(i: int, choice_index: int) -> String:
+	if i < 0 or i >= nodes.size() or not has_choices(i):
+		return ""
+	var choices: Array = nodes[i].get("choices", [])
+	if choice_index < 0 or choice_index >= choices.size():
+		return ""
+	var t = choices[choice_index].get("links", "")
+	return "" if t == null else str(t)
+
+
+## 按显示行取目标：行里带 outcome = 检定出口；带 choice_index = 选项出口。
+func target_for_row(i: int, row: Dictionary) -> String:
+	if row.has("outcome"):
+		var outcome := str(row["outcome"])
+		if row.has("choice_index"):
+			return check_target_of_choice(i, int(row["choice_index"]), outcome)
+		return check_target(i, outcome)
+	if row.has("choice_index"):
+		return choice_links_of(i, int(row["choice_index"]))
+	return links_of(i)
+
 func ending_of(i: int) -> Dictionary:
 	if i < 0 or i >= nodes.size():
 		return {}
@@ -65,15 +143,42 @@ func clear_ending(i: int) -> void:
 		return
 	nodes[i].erase("ending")
 
-## 出边列表：[{kind:"link"/"choice", choice_index:int, target:String}]
+## 出边列表：[{kind, choice_index, outcome?, target}]。
+## 检定出口 kind = "check"（节点被动）/"choice_check"（选项主动）。
 func edges_of(i: int) -> Array:
 	var out: Array = []
+	if has_check(i):
+		var c := check_of(i)
+		var has_exit := false
+		for outcome in ["success", "failure"]:
+			var t = c.get(outcome, "")
+			if t != null and str(t) != "":
+				out.append({"kind": "check", "choice_index": -1, "outcome": outcome, "target": str(t)})
+				has_exit = true
+		if not has_exit:
+			var fb := links_of(i)
+			if not fb.is_empty():
+				out.append({"kind": "link", "choice_index": -1, "target": fb})
+		return out
 	if has_choices(i):
 		var choices: Array = nodes[i].get("choices", [])
 		for ci in choices.size():
-			var t = choices[ci].get("links", "")
-			if t != null and str(t) != "":
-				out.append({"kind": "choice", "choice_index": ci, "target": str(t)})
+			var cc := check_of_choice(i, ci)
+			if not cc.is_empty():
+				var check_exit := false
+				for outcome in ["success", "failure"]:
+					var ct = cc.get(outcome, "")
+					if ct != null and str(ct) != "":
+						out.append({"kind": "choice_check", "choice_index": ci, "outcome": outcome, "target": str(ct)})
+						check_exit = true
+				if not check_exit:
+					var fb = choices[ci].get("links", "")
+					if fb != null and str(fb) != "":
+						out.append({"kind": "choice", "choice_index": ci, "target": str(fb)})
+			else:
+				var t = choices[ci].get("links", "")
+				if t != null and str(t) != "":
+					out.append({"kind": "choice", "choice_index": ci, "target": str(t)})
 	else:
 		var t := links_of(i)
 		if not t.is_empty():

@@ -75,3 +75,29 @@ func run(t) -> void:
 	g.set_position(0, Vector2(120, 340))
 	t.expect(g.position_of(0), Vector2(120, 340), "坐标读写")
 	t.expect(JSON.stringify(g.to_array()[0]["_editor"]["pos"]), "[120,340]", "坐标序列化为整数数组")
+
+	# 节点级检定（被动）：两个出口
+	var gc := DialogueGraph.from_array([
+		{"DialogueName": "C.1", "attributes": {"pid": 1}, "content": "", "links": null,
+			"check": {"skill": "聆听", "success": "C.2", "failure": "C.3"}},
+		{"DialogueName": "C.2", "attributes": {"pid": 1}, "content": "", "links": null},
+		{"DialogueName": "C.3", "attributes": {"pid": 1}, "content": "", "links": null},
+	])
+	t.expect(gc.has_check(0), true, "节点检定可读")
+	t.expect(gc.check_target(0, "success"), "C.2", "成功目标")
+	t.expect(gc.edges_of(0).size(), 2, "节点检定两个出口")
+	t.expect(gc.target_for_row(0, {"outcome": "failure"}), "C.3", "按行取失败目标")
+	gc.set_check_target(0, "failure", "C.2")
+	t.expect(gc.check_target(0, "failure"), "C.2", "写入失败目标")
+
+	# 选项级检定（主动）：两个出口
+	var gch := DialogueGraph.from_array([
+		{"DialogueName": "D.1", "attributes": {"pid": 1}, "content": "", "links": null,
+			"choices": [{"text": "搜查", "check": {"skill": "侦查", "success": "D.2", "failure": "D.3"}}]},
+		{"DialogueName": "D.2", "attributes": {"pid": 1}, "content": "", "links": null},
+		{"DialogueName": "D.3", "attributes": {"pid": 1}, "content": "", "links": null},
+	])
+	t.expect(gch.check_of_choice(0, 0).get("skill"), "侦查", "选项检定技能")
+	t.expect(gch.check_target_of_choice(0, 0, "success"), "D.2", "选项检定成功目标")
+	t.expect(gch.edges_of(0).size(), 2, "选项检定两个出口")
+	t.expect(gch.target_for_row(0, {"choice_index": 0, "outcome": "success"}), "D.2", "选项行取目标")

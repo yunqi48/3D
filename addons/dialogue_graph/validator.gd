@@ -4,6 +4,7 @@ extends RefCounted
 const VAR_TYPES := ["flag", "num", "str"]
 const COMPARE_OPS := ["==", "!=", ">", "<", ">=", "<="]
 const MUTATE_OPS := ["set", "add", "toggle"]
+const CHECK_DIFFICULTIES := ["regular", "hard", "extreme"]
 
 static func validate(g: DialogueGraph) -> Array:
 	var issues: Array = []
@@ -34,6 +35,13 @@ static func validate(g: DialogueGraph) -> Array:
 
 		if g.has_choices(i) and not g.links_of(i).is_empty():
 			_add(issues, "error", "links_and_choices", i, "分支节点同时设置了 links，会被跳过")
+
+		if g.has_check(i):
+			_check_check(g, i, g.check_of(i), issues)
+			if g.has_choices(i):
+				_add(issues, "warning", "check_and_choices", i, "节点检定会先执行，选项不会显示")
+			if not g.ending_of(i).is_empty():
+				_add(issues, "warning", "check_and_ending", i, "结局节点上的检定不会执行")
 
 		_check_state_exprs(g.nodes[i].get("set", []), "set", i, issues, var_types)
 		_check_choices(g, i, issues, var_types)
@@ -88,13 +96,30 @@ static func _check_choices(g: DialogueGraph, i: int, issues: Array, var_types: D
 			_check_if(c["if"], i, issues, var_types)
 		else:
 			all_gated = false
-		var t = c.get("links", "")
-		if t != null and str(t) != "":
-			all_dead = false
+		var cc := g.check_of_choice(i, ci)
+		if not cc.is_empty():
+			_check_check(g, i, cc, issues)
+			if not g.check_target_of_choice(i, ci, "success").is_empty() \
+					or not g.check_target_of_choice(i, ci, "failure").is_empty():
+				all_dead = false
+		else:
+			var t = c.get("links", "")
+			if t != null and str(t) != "":
+				all_dead = false
 		_check_state_exprs(c.get("set", []), "set", i, issues, var_types)
 	if all_gated and all_dead:
 		_add(issues, "warning", "softlock_choices", i,
 			"所有选项都带 if 且没有回退 links，可能软锁")
+
+static func _check_check(g: DialogueGraph, i: int, check: Dictionary, issues: Array) -> void:
+	if str(check.get("skill", "")).strip_edges().is_empty():
+		_add(issues, "error", "check_no_skill", i, "检定缺少技能名")
+	if not CHECK_DIFFICULTIES.has(str(check.get("difficulty", "regular"))):
+		_add(issues, "error", "check_bad_difficulty", i, "检定难度非法: " + str(check.get("difficulty")))
+	if g.check_target(i, "success").is_empty() and g.check_target(i, "failure").is_empty():
+		if g.has_check(i) and g.links_of(i).is_empty():
+			_add(issues, "warning", "check_no_exit", i, "节点检定没有成功/失败目标，也没有 links 回退")
+
 
 static func _check_state_exprs(exprs, ctx: String, node_index: int, issues: Array, var_types: Dictionary) -> void:
 	if exprs == null:

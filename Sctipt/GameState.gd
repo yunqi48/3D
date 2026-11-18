@@ -146,25 +146,35 @@ func apply_effects(effects: Array) -> void:
 				_run_check(var_name, op, str(value))
 
 
-## 检定：["check", 技能名, 难度, 结果变量名]。
-## 结果变量写等级（0-5）、_success（bool）、_roll（D100）。
-func _run_check(skill_name: String, difficulty: String, store_var: String) -> void:
+## 掷一次技能检定并发出 check_resolved。没有角色卡时返回 {"error": "no_sheet"}。
+## 这是对话节点/选项检定的公共入口；旧的 set 效果 check 也走这里。
+func roll_check(skill_name: String, difficulty: String, bonus := 0, penalty := 0) -> Dictionary:
 	var s = _active_sheet()
 	if s == null:
-		push_warning("check 效果没有可用角色卡")
-		return
+		push_warning("检定没有可用角色卡")
+		return {"error": "no_sheet"}
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var dice: Dictionary = DiceScript.d100(rng)
+	var dice: Dictionary = DiceScript.d100(rng, bonus, penalty)
 	var result: Dictionary = RulesScript.level_for(int(dice["value"]), s.skill_value(skill_name), difficulty)
 	result["skill"] = skill_name
 	result["roll"] = int(dice["value"])
 	result["difficulty"] = difficulty
+	result["bonus"] = bonus
+	result["penalty"] = penalty
+	check_resolved.emit(result)
+	return result
+
+
+## 旧式效果：["check", 技能名, 难度, 结果变量名]，兼容已有数据。
+func _run_check(skill_name: String, difficulty: String, store_var: String) -> void:
+	var result := roll_check(skill_name, difficulty)
+	if result.has("error"):
+		return
 	result["store_var"] = store_var
 	_set_var(store_var, int(result["level"]))
 	_set_var(store_var + "_success", bool(result["success"]))
 	_set_var(store_var + "_roll", int(result["roll"]))
-	check_resolved.emit(result)
 
 
 # 统一写入入口：所有变量改动都走这里，自动打印变动（供 Debug 全局监视）

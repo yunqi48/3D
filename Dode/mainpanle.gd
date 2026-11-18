@@ -48,6 +48,10 @@ var _check_popup: Control
 var _awaiting_check: bool = false
 ## 关闭结果卡的那一帧挡住 ADVANCE，避免跳句
 var _skip_advance_frame: bool = false
+## 被动检定：本节点台词打完后自动掷
+var _pending_check: Dictionary = {}
+## 结果卡关闭后要执行的跳转
+var _check_after: Callable
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -56,7 +60,11 @@ func _ready() -> void:
 	add_child(_check_popup)
 	_check_popup.dismissed.connect(func() -> void:
 		_awaiting_check = false
-		_skip_advance_frame = true)
+		_skip_advance_frame = true
+		var cont := _check_after
+		_check_after = Callable()
+		if cont.is_valid():
+			cont.call())
 	GameState.check_resolved.connect(_on_check_resolved)
 	load_dialogue_file(dialogue_path)
 	if not auto_start_entry.is_empty() and not dialogues.is_empty():
@@ -126,6 +134,8 @@ func _reset_runtime() -> void:
 	_dialogue_over = false
 	_awaiting_check = false
 	_skip_advance_frame = false
+	_pending_check = {}
+	_check_after = Callable()
 	if _check_popup != null:
 		_check_popup.hide()
 	_clear_choices()
@@ -177,16 +187,40 @@ func _is_at_end() -> bool:
 
 # 根据当前对话的 links 字段（下一条对话的名字）跳转
 func _show_next() -> void:
-	var current: Dictionary = dialogues[current_index]
-	var next_name: String = current["links"]
-	if next_name.is_empty():
+	_goto_name(str(dialogues[current_index].get("links", "")))
+
+
+func _goto_name(target_name: String) -> void:
+	if target_name.is_empty():
 		stop_dialogue()
 		return
-	var next_index := _find_by_name(next_name)
+	var next_index := _find_by_name(target_name)
 	if next_index == -1:
-		print("找不到名为 \"%s\" 的下一条对话" % next_name)
+		push_warning("找不到对话目标: " + target_name)
+		stop_dialogue()
 		return
 	_show_dialogue(next_index)
+
+
+## 执行节点级（被动）或选项级（主动）检定；结果卡关闭后跳 success/failure。
+func _run_dialogue_check(check: Dictionary, fallback_target: String) -> void:
+	var skill := str(check.get("skill", ""))
+	var difficulty := str(check.get("difficulty", "regular"))
+	var bonus := int(check.get("bonus", 0))
+	var penalty := int(check.get("penalty", 0))
+	var result := GameState.roll_check(skill, difficulty, bonus, penalty)
+	var success_target := str(check.get("success", ""))
+	var failure_target := str(check.get("failure", ""))
+	if success_target.is_empty():
+		success_target = fallback_target
+	if failure_target.is_empty():
+		failure_target = fallback_target
+	if result.has("error"):
+		_goto_name(failure_target)
+		return
+	var ok := bool(result.get("success", false))
+	_check_after = func() -> void:
+		_goto_name(success_target if ok else failure_target)
 
 # 在对话列表中按 DialogueName 查找，找不到返回 -1
 func _find_by_name(target_name: String) -> int:
@@ -207,6 +241,8 @@ func _show_dialogue(index: int) -> void:
 	_dialogue_over = false
 	# 节点级 set：先于台词展示生效，本节点选项与后续节点都能读到
 	GameState.apply_effects(d.get("set", []))
+	var node_check = d.get("check", {})
+	_pending_check = node_check if node_check is Dictionary else {}
 	$EndingBanner.hide()
 
 	# pid 配色：说话人名字着色（角色表优先，节点里的 name 可覆盖）
@@ -260,6 +296,11 @@ func _typing_finished() -> void:
 	var ending: Dictionary = d.get("ending", {})
 	if not ending.is_empty():
 		_show_ending(ending)
+		return
+	if not _pending_check.is_empty():
+		var check := _pending_check
+		_pending_check = {}
+		_run_dialogue_check(check, str(d.get("links", "")))
 		return
 	_update_choices(d)
 
@@ -334,9 +375,8 @@ func _clear_choices() -> void:
 func _on_choice_selected(choice: Dictionary) -> void:
 	_choice_just_selected = true
 	GameState.apply_effects(choice.get("set", []))
-	var target_name: String = str(choice.get("links", ""))
-	var next_index := _find_by_name(target_name)
-	if next_index == -1:
-		print("找不到名为 \"%s\" 的分支目标" % target_name)
+	var check = choice.get("check", {})
+	if check is Dictionary and not check.is_empty():
+		_run_dialogue_check(check, str(choice.get("links", "")))
 		return
-	_show_dialogue(next_index)
+	_goto_name(str(choice.get("links", "")))
