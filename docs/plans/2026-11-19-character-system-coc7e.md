@@ -1560,21 +1560,21 @@ git commit -m "test: add CoC check demo and finish character system plan"
   "avatar": "",
   "is_player": true,
   "sheet": {
-    "system": "coc7e",
-    "age": 30,
-    "occupation": "记者",
-    "point_formula": 0,
-    "credit_rating": 15,
-    "characteristics": {
-      "STR": 50, "CON": 50, "SIZ": 50, "DEX": 50,
-      "APP": 50, "INT": 50, "POW": 50, "EDU": 50
-    },
-    "luck": 50,
-    "skills": {"侦查": 60, "聆听": 45},
-    "background": {
-      "description": "", "beliefs": "", "people": "",
-      "locations": "", "possessions": "", "traits": ""
-    }
+	"system": "coc7e",
+	"age": 30,
+	"occupation": "记者",
+	"point_formula": 0,
+	"credit_rating": 15,
+	"characteristics": {
+	  "STR": 50, "CON": 50, "SIZ": 50, "DEX": 50,
+	  "APP": 50, "INT": 50, "POW": 50, "EDU": 50
+	},
+	"luck": 50,
+	"skills": {"侦查": 60, "聆听": 45},
+	"background": {
+	  "description": "", "beliefs": "", "people": "",
+	  "locations": "", "possessions": "", "traits": ""
+	}
   }
 }
 ```
@@ -1606,12 +1606,12 @@ git commit -m "test: add CoC check demo and finish character system plan"
   "content": "你停下脚步，侧耳倾听。",
   "links": "Hall.004",
   "check": {
-    "skill": "聆听",
-    "difficulty": "regular",
-    "bonus": 0,
-    "penalty": 0,
-    "success": "Hall.003a",
-    "failure": "Hall.003b"
+	"skill": "聆听",
+	"difficulty": "regular",
+	"bonus": 0,
+	"penalty": 0,
+	"success": "Hall.003a",
+	"failure": "Hall.003b"
   }
 }
 ```
@@ -1639,19 +1639,19 @@ git commit -m "test: add CoC check demo and finish character system plan"
   "content": "房间中央有一张落满灰尘的书桌。",
   "links": null,
   "choices": [
-    {
-      "text": "搜查书桌（侦查）",
-      "links": null,
-      "check": {
-        "skill": "侦查",
-        "difficulty": "regular",
-        "bonus": 0,
-        "penalty": 0,
-        "success": "Desk.001a",
-        "failure": "Desk.001b"
-      }
-    },
-    {"text": "离开房间", "links": "Desk.010"}
+	{
+	  "text": "搜查书桌（侦查）",
+	  "links": null,
+	  "check": {
+		"skill": "侦查",
+		"difficulty": "regular",
+		"bonus": 0,
+		"penalty": 0,
+		"success": "Desk.001a",
+		"failure": "Desk.001b"
+	  }
+	},
+	{"text": "离开房间", "links": "Desk.010"}
   ]
 }
 ```

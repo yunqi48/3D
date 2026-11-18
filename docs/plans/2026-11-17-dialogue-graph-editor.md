@@ -832,14 +832,14 @@ func _short(s: String, n: int) -> String:
 ```
 DialogueEditor (Control, full rect)
 └── VBox
-    ├── Toolbar (HBox)
-    │   ├── Button 打开  Button 保存  Button 另存为
-    │   ├── Button 校验  Button 自动布局
-    │   └── LineEdit 搜索（placeholder: 跳转到 DialogueName）
-    ├── HSplit
-    │   ├── GraphEdit (size_flags expand)
-    │   └── Inspector (ScrollContainer, min 320)
-    └── ErrorList (ItemList, 高 120, 可折叠)
+	├── Toolbar (HBox)
+	│   ├── Button 打开  Button 保存  Button 另存为
+	│   ├── Button 校验  Button 自动布局
+	│   └── LineEdit 搜索（placeholder: 跳转到 DialogueName）
+	├── HSplit
+	│   ├── GraphEdit (size_flags expand)
+	│   └── Inspector (ScrollContainer, min 320)
+	└── ErrorList (ItemList, 高 120, 可折叠)
 ```
 
 **Step 1: 写主脚本（核心导入逻辑）**
@@ -1296,7 +1296,7 @@ func _open_editor() -> void:
 1. **单测**
    ```bash
    "D:/Software/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe" \
-     --headless --path "D:/Project/GodotProject/3D" --script res://tests/run_tests.gd
+	 --headless --path "D:/Project/GodotProject/3D" --script res://tests/run_tests.gd
    ```
    Expected: `ALL TESTS PASSED`，退出码 0。
 2. **无损往返**：打开 `Text.json` → 保存 → `git diff --exit-code Text/Text.json` 为 0。
@@ -1304,7 +1304,7 @@ func _open_editor() -> void:
 4. **改数据链路**：新增一条连线 → 保存 → 游戏里能走到目标节点。
    ```bash
    "D:/Software/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe" \
-     --headless --path "D:/Project/GodotProject/3D" --quit-after 180
+	 --headless --path "D:/Project/GodotProject/3D" --quit-after 180
    ```
    Expected: 启动日志里 `显示第 0 条: ...` 正常，无 JSON 解析错误。
 5. **校验器回归**：临时把某个 `DialogueName` 改成重复值 → 校验面板出现 `duplicate_name` → 改回。
