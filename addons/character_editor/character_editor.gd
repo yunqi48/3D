@@ -98,13 +98,10 @@ func _build_ui() -> void:
 		list_btns.add_child(b)
 	left.add_child(list_btns)
 
-	# 右：Tab（基础 / 调查员）
-	var tabs := TabContainer.new()
-	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	split.add_child(tabs)
+	# 右：身份字段 + 调查员面板
 	var right := VBoxContainer.new()
-	right.name = "基础"
-	tabs.add_child(right)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(right)
 
 	_pid = SpinBox.new()
 	_pid.min_value = 1
@@ -156,13 +153,18 @@ func _build_ui() -> void:
 		_update_preview())
 	add_child(_avatar_dialog)
 
+	var sheet_title := Label.new()
+	sheet_title.text = "— 调查员 —"
+	right.add_child(sheet_title)
+
 	_sheet_panel = SheetPanel.new()
 	_sheet_panel.name = "调查员"
+	_sheet_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sheet_panel.changed.connect(func() -> void:
 		dirty = true
 		_status.text = "未保存")
 	_sheet_panel.create_requested.connect(_open_creation_wizard)
-	tabs.add_child(_sheet_panel)
+	right.add_child(_sheet_panel)
 
 	_reload_confirm = ConfirmationDialog.new()
 	_reload_confirm.title = "未保存的修改"
