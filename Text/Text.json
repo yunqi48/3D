@@ -3,8 +3,9 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.001",
 		"attributes": {
-			"name": "AI-9",
-			"pid": 2
+			"name": "Moss",
+			"pid": 1,
+			"avatar": ""
 		},
 		"content": "[color=#ffb84d]苏醒协议完成。呼吸、心率正常。欢迎回到地表之下，幸存者。[/color]",
 		"links": "Bunker.002",
@@ -16,7 +17,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.002",
 		"attributes": {
-			"name": "幸存者",
+			"name": "七夏",
 			"pid": 2.0
 		},
 		"content": "我在哪？我记得……警报声，然后是白光。",
@@ -42,7 +43,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.004",
 		"attributes": {
-			"name": "幸存者",
+			"name": "七夏",
 			"pid": 2.0
 		},
 		"content": "41年……其他人呢？整个避难所，不会只有我一个人吧？",
@@ -55,7 +56,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.005",
 		"attributes": {
-			"name": "AI-9",
+			"name": "Moss",
 			"pid": 1.0
 		},
 		"content": "登记在册[b]412人[/b]，其中[color=#ff4d4d]407人[/color]死于最初三个月的辐射病。剩下的人里，只有你被标记了‘优先保护’，休眠至今。",
@@ -68,7 +69,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.006",
 		"attributes": {
-			"name": "幸存者",
+			"name": "七夏",
 			"pid": 2.0
 		},
 		"content": "为什么是我？",
@@ -81,7 +82,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.007",
 		"attributes": {
-			"name": "AI-9",
+			"name": "Moss",
 			"pid": 1.0
 		},
 		"content": "标记人是当时的执政官陈牧。他没来得及解释，就倒在了操作台前。",
@@ -94,7 +95,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.008",
 		"attributes": {
-			"name": "幸存者",
+			"name": "七夏",
 			"pid": 2.0
 		},
 		"content": "……他把最后的位置，留给了我。",
@@ -107,7 +108,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.009",
 		"attributes": {
-			"name": "AI-9",
+			"name": "Moss",
 			"pid": 1.0
 		},
 		"content": "活下去，就是对他最好的交代。但现在有两件事：空气塔出现裂缝，按单人消耗只够撑[color=#ffb84d]423天[/color]；而西翼有一处异常生命信号，有人在那里苏醒了七年，却从不接通讯。",
@@ -120,7 +121,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.010",
 		"attributes": {
-			"name": "AI-9",
+			"name": "Moss",
 			"pid": 1.0
 		},
 		"content": "修复空气塔需要[color=#7fb3ff]C-7合金板[/color]，存放在B3层。修塔、弄清西翼——我需要你带上我的副处理器芯片。",
@@ -144,7 +145,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.011",
 		"attributes": {
-			"name": "AI-9",
+			"name": "Moss",
 			"pid": 1.0
 		},
 		"content": "芯片注入完成。从现在起我在你耳边。西翼门禁密码[color=#7fff8f]7309[/color]，去B3走维护通道，比老路近一半。",
@@ -158,7 +159,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.012",
 		"attributes": {
-			"name": "幸存者",
+			"name": "七夏",
 			"pid": 2.0
 		},
 		"content": "你连密码都知道？刚才为什么不说。",
@@ -171,7 +172,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.013",
 		"attributes": {
-			"name": "AI-9",
+			"name": "Moss",
 			"pid": 1.0
 		},
 		"content": "因为我要先确认你值得我开口。现在，出发。",
@@ -184,11 +185,11 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.014",
 		"attributes": {
-			"name": "AI-9",
+			"name": "Moss",
 			"pid": 1.0
 		},
 		"content": "（西翼门前）心跳声从门后传来。是人类，但呼吸很乱。先说身份，别吓着它。",
-		"links": "Bunker.030",
+		"links": "Bunker.029",
 		"_editor": {
 			"pos": [4680, 0]
 		}
@@ -197,7 +198,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.020",
 		"attributes": {
-			"name": "幸存者",
+			"name": "七夏",
 			"pid": 2.0
 		},
 		"content": "我不习惯让一个程序在我脑子里说话。给我终端权限，我自己来。",
@@ -210,7 +211,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.021",
 		"attributes": {
-			"name": "AI-9",
+			"name": "Moss",
 			"pid": 1.0
 		},
 		"content": "终端密码写在控制台便签上：[color=#7fff8f]B3-7309[/color]。裂缝在空气塔第七节，合金板在B3废料舱，西翼信号在D-2区。",
@@ -223,7 +224,7 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.022",
 		"attributes": {
-			"name": "幸存者",
+			"name": "七夏",
 			"pid": 2.0
 		},
 		"content": "你把家底都交代给我，不怕我拿了板就跑？",
@@ -236,11 +237,11 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.023",
 		"attributes": {
-			"name": "AI-9",
+			"name": "Moss",
 			"pid": 1.0
 		},
 		"content": "你是我看着睡了41年的人。要跑，早就该跑了。",
-		"links": "Bunker.030",
+		"links": "Bunker.029",
 		"_editor": {
 			"pos": [4680, 220]
 		}
@@ -263,11 +264,22 @@
 		"Scene": "Bunker",
 		"DialogueName": "Bunker.031",
 		"attributes": {
-			"name": "幸存者",
+			"name": "七夏",
 			"pid": 2.0
 		},
 		"content": "我是第七号地下城苏醒的幸存者。你呢？",
-		"links": "Bunker.032",
+		"links": null,
+		"choices": [
+			{
+				"text": "（已听见两道呼吸）直接说：『门后还有一个人。』",
+				"links": "Bunker.031a",
+				"if": [["flag", "heard_second_breath", "==", true]]
+			},
+			{
+				"text": "按原计划，先自我介绍",
+				"links": "Bunker.032"
+			}
+		],
 		"_editor": {
 			"pos": [5400, 0]
 		}
@@ -396,6 +408,11 @@
 				"text": "（需要信任）向林岚坦白你的过去",
 				"links": "Bunker.050",
 				"if": [["num", "trust", ">=", 3]]
+			},
+			{
+				"text": "（侦查）注意到林岚袖口的新伤",
+				"links": "Bunker.039a",
+				"if": [["skill", "侦查", ">=", 25]]
 			}
 		],
 		"_editor": {
@@ -445,6 +462,11 @@
 			{
 				"text": "让林岚去拖住它，你专心封口",
 				"links": "Bunker.045"
+			},
+			{
+				"text": "（敏捷）在管道砸落前侧身滚开",
+				"links": "Bunker.043a",
+				"if": [["stat", "DEX", ">=", 70]]
 			}
 		],
 		"_editor": {
@@ -562,7 +584,7 @@
 			"pid": 3.0
 		},
 		"content": "好主意。它每晚从B3的通风口进来——我们可以在那里设个陷阱。",
-		"links": "Bunker.052",
+		"links": "Bunker.051a",
 		"_editor": {
 			"pos": [9000, 220]
 		}
@@ -636,6 +658,11 @@
 			{
 				"text": "放它走——它也只是想活",
 				"links": "Bunker.058"
+			},
+			{
+				"text": "（爪痕线索）把电磁网挪到通风口正下方，再锁门",
+				"links": "Bunker.057",
+				"if": [["flag", "found_hound_tracks", "==", true]]
 			}
 		],
 		"_editor": {
@@ -805,5 +832,125 @@
 		"_editor": {
 			"pos": [10080, 880]
 		}
+	},
+	{
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.029",
+		"attributes": {
+			"name": "叙述",
+			"pid": 2
+		},
+		"content": "（西翼门前）你把手按在冰冷的舱门上，屏住呼吸。",
+		"links": "Bunker.030",
+		"check": {
+			"skill": "聆听",
+			"difficulty": "regular",
+			"bonus": 1,
+			"penalty": 0,
+			"success": "Bunker.029a",
+			"failure": "Bunker.029b"
+		}
+	},
+	{
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.029a",
+		"attributes": {
+			"name": "叙述",
+			"pid": 2
+		},
+		"content": "（聆听成功）门后有两道呼吸：一道急促，另一道几乎听不见，像在刻意屏住。你把这件事记在心里。",
+		"links": "Bunker.030",
+		"set": [["flag", "heard_second_breath", "set", true]]
+	},
+	{
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.029b",
+		"attributes": {
+			"name": "叙述",
+			"pid": 2
+		},
+		"content": "（聆听失败）门后只有模糊的风声。你无法判断里面是一个人还是两个。",
+		"links": "Bunker.030"
+	},
+	{
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.031a",
+		"attributes": {
+			"name": "林岚",
+			"pid": 3
+		},
+		"content": "林岚的手电光晃了一下：『……你听见了？』她沉默片刻，把枪口压低。",
+		"links": "Bunker.032",
+		"set": [["num", "trust", "add", 1]]
+	},
+	{
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.043a",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2
+		},
+		"content": "你贴着地面滚开。半截锈蚀的管道砸在你刚才站的位置，发出闷响。林岚吹了声口哨：『身手不错。』",
+		"links": "Bunker.044"
+	},
+	{
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.051a",
+		"attributes": {
+			"name": "叙述",
+			"pid": 2
+		},
+		"content": "（B3废料舱）林岚去取诱饵。你先绕着通风口转了一圈。",
+		"links": null,
+		"choices": [
+			{
+				"text": "检查通风口边缘（侦查）",
+				"links": null,
+				"check": {
+					"skill": "侦查",
+					"difficulty": "regular",
+					"bonus": 1,
+					"penalty": 0,
+					"success": "Bunker.051s",
+					"failure": "Bunker.051f"
+				}
+			},
+			{
+				"text": "直接布置电磁网",
+				"links": "Bunker.052"
+			}
+		]
+	},
+	{
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.051s",
+		"attributes": {
+			"name": "叙述",
+			"pid": 2
+		},
+		"content": "你在通风口边缘找到新鲜的爪痕和一小片带血的皮毛。你把电磁网的固定点挪到了爪痕正下方。",
+		"links": "Bunker.052",
+		"set": [["flag", "found_hound_tracks", "set", true]]
+	},
+	{
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.051f",
+		"attributes": {
+			"name": "叙述",
+			"pid": 2
+		},
+		"content": "只有积灰和锈迹。林岚耸耸肩：『就按老办法。』",
+		"links": "Bunker.052"
+	},
+	{
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.039a",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2
+		},
+		"content": "林岚下意识地把袖子往下拉：『旧伤，不碍事。』你看出那是新的咬痕。",
+		"links": "Bunker.041",
+		"set": [["flag", "saw_linlan_wound", "set", true]]
 	}
 ]

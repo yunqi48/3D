@@ -1,20 +1,102 @@
 [
   {
-    "pid": 1,
-    "name": "AI-9",
+    "avatar": "",
     "color": "#7fb3ff",
-    "avatar": ""
+    "name": "Moss",
+    "pid": 1.0,
+    "sheet": {
+      "age": 30.0,
+      "background": {
+        "beliefs": "",
+        "description": "",
+        "locations": "",
+        "people": "",
+        "possessions": "",
+        "traits": ""
+      },
+      "characteristics": {
+        "APP": 50.0,
+        "CON": 50.0,
+        "DEX": 50.0,
+        "EDU": 50.0,
+        "INT": 50.0,
+        "POW": 50.0,
+        "SIZ": 50.0,
+        "STR": 50.0
+      },
+      "credit_rating": 15.0,
+      "luck": 50.0,
+      "occupation": "记者",
+      "point_formula": 0.0,
+      "skills": {},
+      "system": "coc7e"
+    }
   },
   {
-    "pid": 2,
-    "name": "幸存者",
+    "avatar": "",
     "color": "#ffcc66",
-    "avatar": ""
+    "name": "七夏",
+    "pid": 2.0,
+    "is_player": true,
+    "sheet": {
+      "age": 30,
+      "background": {
+        "beliefs": "",
+        "description": "",
+        "locations": "",
+        "people": "",
+        "possessions": "",
+        "traits": ""
+      },
+      "characteristics": {
+        "APP": 15,
+        "CON": 60,
+        "DEX": 75,
+        "EDU": 55,
+        "INT": 65,
+        "POW": 60,
+        "SIZ": 55,
+        "STR": 60
+      },
+      "credit_rating": 15,
+      "luck": 45,
+      "occupation": "记者",
+      "point_formula": 0,
+      "skills": {},
+      "system": "coc7e"
+    }
   },
   {
-    "pid": 3,
-    "name": "林岚",
+    "avatar": "",
     "color": "#7fff8f",
-    "avatar": ""
+    "name": "林岚",
+    "pid": 3.0,
+    "sheet": {
+      "age": 30,
+      "background": {
+        "beliefs": "",
+        "description": "",
+        "locations": "",
+        "people": "",
+        "possessions": "",
+        "traits": ""
+      },
+      "characteristics": {
+        "APP": 50,
+        "CON": 50,
+        "DEX": 50,
+        "EDU": 50,
+        "INT": 50,
+        "POW": 50,
+        "SIZ": 50,
+        "STR": 50
+      },
+      "credit_rating": 15,
+      "luck": 50,
+      "occupation": "记者",
+      "point_formula": 0,
+      "skills": {},
+      "system": "coc7e"
+    }
   }
 ]

@@ -12,6 +12,7 @@ const TESTS := [
 	"res://tests/test_coc_sheet.gd",
 	"res://tests/test_coc_creation.gd",
 	"res://tests/test_coc_dialogue.gd",
+	"res://tests/test_text_data.gd",
 ]
 
 var _checks := 0

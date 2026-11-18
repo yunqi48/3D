@@ -2,6 +2,7 @@ class_name DialogueValidator
 extends RefCounted
 
 const VAR_TYPES := ["flag", "num", "str"]
+const CONDITION_TYPES := ["flag", "num", "str", "skill", "stat"]
 const COMPARE_OPS := ["==", "!=", ">", "<", ">=", "<="]
 const MUTATE_OPS := ["set", "add", "toggle"]
 const CHECK_DIFFICULTIES := ["regular", "hard", "extreme"]
@@ -145,11 +146,13 @@ static func _check_if(conds, node_index: int, issues: Array, var_types: Dictiona
 		_add(issues, "error", "bad_if", node_index, "if 必须是数组")
 		return
 	for c in conds:
-		if not (c is Array) or c.size() < 4 or not VAR_TYPES.has(str(c[0])) or not COMPARE_OPS.has(str(c[2])):
+		if not (c is Array) or c.size() < 4 or not CONDITION_TYPES.has(str(c[0])) or not COMPARE_OPS.has(str(c[2])):
 			_add(issues, "error", "bad_if", node_index, "if 条件非法: " + str(c))
 			continue
 		var vn := str(c[1])
 		var vt := str(c[0])
+		if not VAR_TYPES.has(vt):
+			continue  # skill/stat 读角色卡，不参与 GameState 变量类型表
 		if var_types.has(vn) and var_types[vn] != vt:
 			_add(issues, "warning", "var_type_conflict", node_index,
 				"变量 %s 类型不一致: %s vs %s" % [vn, var_types[vn], vt])
