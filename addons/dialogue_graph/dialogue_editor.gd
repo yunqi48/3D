@@ -37,16 +37,6 @@ var _new_dialog: FileDialog
 var _new_confirm: ConfirmationDialog
 var _close_dialog: ConfirmationDialog
 
-var _char_dialog: AcceptDialog
-var _char_list: ItemList
-var _char_pid: SpinBox
-var _char_name: LineEdit
-var _char_color: ColorPickerButton
-var _char_avatar: LineEdit
-var _chars: Array = []
-var _char_current := -1
-var _char_updating := false
-
 @onready var graph_edit: GraphEdit = %GraphEdit
 @onready var inspector: VBoxContainer = %Inspector
 @onready var error_list: ItemList = %ErrorList
@@ -77,7 +67,7 @@ func _ready() -> void:
 	%SaveAsButton.pressed.connect(_on_save_as)
 	%ValidateButton.pressed.connect(_on_validate)
 	%AutoLayoutButton.pressed.connect(_on_auto_layout)
-	%CharactersButton.pressed.connect(_open_characters)
+	%CharactersButton.pressed.connect(_on_reload_characters)
 	%SearchEdit.text_submitted.connect(_on_search_submitted)
 	%UndoButton.pressed.connect(_on_undo)
 	%RedoButton.pressed.connect(_on_redo)
@@ -94,171 +84,8 @@ func _ready() -> void:
 	_text_undo_timer.timeout.connect(func() -> void: _commit_edit("编辑台词"))
 	add_child(_text_undo_timer)
 
-	_setup_character_dialog()
 	_setup_dialogs()
 	load_file(current_path)
-
-# ---------- 角色管理 ----------
-
-func _setup_character_dialog() -> void:
-	_char_dialog = AcceptDialog.new()
-	_char_dialog.title = "角色管理"
-	_char_dialog.ok_button_text = "关闭"
-	_char_dialog.min_size = Vector2i(760, 440)
-	add_child(_char_dialog)
-
-	var root := HBoxContainer.new()
-	_char_dialog.add_child(root)
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.offset_left = 10
-	root.offset_top = 10
-	root.offset_right = -10
-	root.offset_bottom = -52
-
-	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(260, 0)
-	root.add_child(left)
-	_char_list = ItemList.new()
-	_char_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_char_list.item_selected.connect(_on_character_selected)
-	left.add_child(_char_list)
-	var list_btns := HBoxContainer.new()
-	var add_btn := Button.new()
-	add_btn.text = "＋ 新角色"
-	add_btn.pressed.connect(_on_character_add)
-	var del_btn := Button.new()
-	del_btn.text = "删除"
-	del_btn.pressed.connect(_on_character_delete)
-	list_btns.add_child(add_btn)
-	list_btns.add_child(del_btn)
-	left.add_child(list_btns)
-
-	var form := VBoxContainer.new()
-	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.add_child(form)
-
-	_char_pid = SpinBox.new()
-	_char_pid.min_value = 1
-	_char_pid.max_value = 999
-	_char_pid.step = 1
-	_char_pid.value_changed.connect(func(_v: float) -> void: _write_character_field())
-	_add_char_row(form, "PID", _char_pid)
-
-	_char_name = LineEdit.new()
-	_char_name.text_changed.connect(func(_t: String) -> void: _write_character_field())
-	_add_char_row(form, "名字", _char_name)
-
-	_char_color = ColorPickerButton.new()
-	_char_color.custom_minimum_size = Vector2(0, 32)
-	_char_color.color_changed.connect(func(_c: Color) -> void: _write_character_field())
-	_add_char_row(form, "颜色", _char_color)
-
-	_char_avatar = LineEdit.new()
-	_char_avatar.placeholder_text = "res://assets/avatars/xxx.png（可留空）"
-	_char_avatar.text_changed.connect(func(_t: String) -> void: _write_character_field())
-	_add_char_row(form, "立绘", _char_avatar)
-
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	form.add_child(spacer)
-	var save_btn := Button.new()
-	save_btn.text = "保存角色表"
-	save_btn.pressed.connect(_on_characters_save)
-	form.add_child(save_btn)
-
-
-func _add_char_row(parent: Container, label_text: String, control: Control) -> void:
-	var row := HBoxContainer.new()
-	var lb := Label.new()
-	lb.text = label_text
-	lb.custom_minimum_size = Vector2(64, 0)
-	row.add_child(lb)
-	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(control)
-	parent.add_child(row)
-
-
-func _open_characters() -> void:
-	CharacterDB.reload()
-	_chars = CharacterDB.all().duplicate(true)
-	_refresh_character_list(0)
-	_char_dialog.popup_centered(Vector2i(760, 440))
-
-
-func _refresh_character_list(select_idx := 0) -> void:
-	_char_list.clear()
-	for c in _chars:
-		_char_list.add_item("%d · %s" % [int(c.get("pid", 0)), str(c.get("name", ""))])
-	if _chars.is_empty():
-		_char_current = -1
-		return
-	_char_current = clampi(select_idx, 0, _chars.size() - 1)
-	_char_list.select(_char_current)
-	_fill_character_form()
-
-
-func _fill_character_form() -> void:
-	if _char_current < 0 or _char_current >= _chars.size():
-		return
-	_char_updating = true
-	var c: Dictionary = _chars[_char_current]
-	_char_pid.value = int(c.get("pid", 1))
-	_char_name.text = str(c.get("name", ""))
-	_char_color.color = Color(str(c.get("color", "#9aa0a6")))
-	_char_avatar.text = str(c.get("avatar", ""))
-	_char_updating = false
-
-
-func _write_character_field() -> void:
-	if _char_updating or _char_current < 0 or _char_current >= _chars.size():
-		return
-	var c: Dictionary = _chars[_char_current]
-	c["pid"] = int(_char_pid.value)
-	c["name"] = _char_name.text
-	c["color"] = "#" + _char_color.color.to_html(false)
-	c["avatar"] = _char_avatar.text
-	if _char_current < _char_list.item_count:
-		_char_list.set_item_text(_char_current, "%d · %s" % [int(c["pid"]), str(c["name"])])
-
-
-func _on_character_selected(idx: int) -> void:
-	_char_current = idx
-	_fill_character_form()
-
-
-func _on_character_add() -> void:
-	var pid := CharacterDB.next_pid(_chars)
-	_chars.append({"pid": pid, "name": "新角色%d" % pid, "color": "#ffffff", "avatar": ""})
-	_refresh_character_list(_chars.size() - 1)
-
-
-func _on_character_delete() -> void:
-	if _char_current < 0 or _char_current >= _chars.size():
-		return
-	_chars.remove_at(_char_current)
-	_refresh_character_list(mini(_char_current, _chars.size() - 1))
-
-
-func _on_characters_save() -> void:
-	var seen := {}
-	for c in _chars:
-		var pid := int(c.get("pid", 0))
-		if pid <= 0:
-			status.text = "角色表保存失败：PID 必须大于 0"
-			return
-		if seen.has(pid):
-			status.text = "角色表保存失败：PID %d 重复" % pid
-			return
-		seen[pid] = true
-		if str(c.get("name", "")).strip_edges().is_empty():
-			status.text = "角色表保存失败：名字不能为空"
-			return
-	if CharacterDB.save_all(_chars):
-		status.text = "角色表已保存（%d 个角色）" % _chars.size()
-		_rebuild_keep_selection()
-	else:
-		status.text = "角色表保存失败"
-
 
 func _setup_dialogs() -> void:
 	_new_dialog = FileDialog.new()
@@ -553,7 +380,7 @@ func _process(delta: float) -> void:
 	if not _box_selecting_view or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		return
 	if _open_dialog.visible or _save_dialog.visible or _new_dialog.visible \
-			or _close_dialog.visible or _new_confirm.visible or _char_dialog.visible:
+			or _close_dialog.visible or _new_confirm.visible:
 		return
 	var local := graph_edit.get_local_mouse_position()
 	var sz := graph_edit.size
@@ -1409,6 +1236,12 @@ func _on_auto_layout() -> void:
 	DialogueAutoLayout.apply(graph, false)
 	_rebuild()
 	_commit_edit("自动布局")
+
+## 角色编辑器保存后，回到这里点一下刷新：pid 下拉和节点标题颜色立即更新
+func _on_reload_characters() -> void:
+	CharacterDB.reload()
+	_rebuild_keep_selection()
+	status.text = "角色表已刷新（%d 个角色）" % CharacterDB.all().size()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
