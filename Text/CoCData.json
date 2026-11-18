@@ -1,0 +1,536 @@
+{
+  "version": 1,
+  "skills": {
+    "会计": {"base": 5},
+    "动物驯养": {"base": 5},
+    "人类学": {"base": 1},
+    "估价": {"base": 5},
+    "考古学": {"base": 1},
+    "取悦": {"base": 15},
+    "攀爬": {"base": 20},
+    "计算机使用": {"base": 5},
+    "信用评级": {"base": 0},
+    "克苏鲁神话": {"base": 0},
+    "乔装": {"base": 5},
+    "闪避": {"base": "DEX/2"},
+    "电气维修": {"base": 10},
+    "电子学": {"base": 1},
+    "话术": {"base": 5},
+    "急救": {"base": 30},
+    "历史": {"base": 5},
+    "恐吓": {"base": 15},
+    "跳跃": {"base": 20},
+    "语言（其他）": {"base": 1},
+    "母语": {"base": "EDU"},
+    "法律": {"base": 5},
+    "图书馆使用": {"base": 20},
+    "聆听": {"base": 20},
+    "锁匠": {"base": 1},
+    "机械维修": {"base": 10},
+    "医学": {"base": 1},
+    "博物学": {"base": 10},
+    "导航": {"base": 10},
+    "神秘学": {"base": 5},
+    "操作重型机械": {"base": 1},
+    "说服": {"base": 10},
+    "精神分析": {"base": 1},
+    "心理学": {"base": 10},
+    "骑术": {"base": 5},
+    "妙手": {"base": 10},
+    "侦查": {"base": 25},
+    "潜行": {"base": 20},
+    "游泳": {"base": 20},
+    "投掷": {"base": 20},
+    "追踪": {"base": 10},
+    "潜水": {"base": 1},
+    "爆破": {"base": 1},
+    "读唇": {"base": 1},
+    "催眠": {"base": 1},
+    "炮术": {"base": 1},
+    "学问": {"base": 1},
+
+    "格斗（斗殴）": {"base": 25, "family": "格斗"},
+    "格斗（斧）": {"base": 15, "family": "格斗"},
+    "格斗（链锯）": {"base": 10, "family": "格斗"},
+    "格斗（连枷）": {"base": 10, "family": "格斗"},
+    "格斗（绞索）": {"base": 15, "family": "格斗"},
+    "格斗（剑）": {"base": 20, "family": "格斗"},
+    "格斗（矛）": {"base": 20, "family": "格斗"},
+    "格斗（鞭）": {"base": 5, "family": "格斗"},
+
+    "射击（手枪）": {"base": 20, "family": "射击"},
+    "射击（步枪）": {"base": 25, "family": "射击"},
+    "射击（霰弹枪）": {"base": 25, "family": "射击"},
+    "射击（冲锋枪）": {"base": 15, "family": "射击"},
+    "射击（弓）": {"base": 15, "family": "射击"},
+    "射击（重武器）": {"base": 10, "family": "射击"},
+    "射击（火焰喷射器）": {"base": 10, "family": "射击"},
+    "射击（机枪）": {"base": 10, "family": "射击"},
+
+    "科学（天文学）": {"base": 1, "family": "科学"},
+    "科学（生物学）": {"base": 1, "family": "科学"},
+    "科学（植物学）": {"base": 1, "family": "科学"},
+    "科学（化学）": {"base": 1, "family": "科学"},
+    "科学（密码学）": {"base": 1, "family": "科学"},
+    "科学（工程学）": {"base": 1, "family": "科学"},
+    "科学（司法科学）": {"base": 1, "family": "科学"},
+    "科学（地质学）": {"base": 1, "family": "科学"},
+    "科学（数学）": {"base": 10, "family": "科学"},
+    "科学（气象学）": {"base": 1, "family": "科学"},
+    "科学（药学）": {"base": 1, "family": "科学"},
+    "科学（物理学）": {"base": 1, "family": "科学"},
+    "科学（动物学）": {"base": 1, "family": "科学"},
+
+    "艺术与手艺（美术）": {"base": 5, "family": "艺术与手艺"},
+    "艺术与手艺（表演）": {"base": 5, "family": "艺术与手艺"},
+    "艺术与手艺（摄影）": {"base": 5, "family": "艺术与手艺"},
+    "艺术与手艺（伪造）": {"base": 5, "family": "艺术与手艺"},
+    "艺术与手艺（文学）": {"base": 5, "family": "艺术与手艺"},
+    "艺术与手艺（乐器）": {"base": 5, "family": "艺术与手艺"},
+    "艺术与手艺（农事）": {"base": 5, "family": "艺术与手艺"},
+    "艺术与手艺（设计图纸）": {"base": 5, "family": "艺术与手艺"},
+
+    "语言（拉丁文）": {"base": 1, "family": "其他语言"},
+    "语言（英语）": {"base": 1, "family": "其他语言"},
+    "语言（法语）": {"base": 1, "family": "其他语言"},
+    "语言（德语）": {"base": 1, "family": "其他语言"},
+    "语言（希腊语）": {"base": 1, "family": "其他语言"},
+    "语言（阿拉伯语）": {"base": 1, "family": "其他语言"},
+
+    "生存（沙漠）": {"base": 10, "family": "生存"},
+    "生存（海洋）": {"base": 10, "family": "生存"},
+    "生存（极地）": {"base": 10, "family": "生存"},
+    "生存（城市）": {"base": 10, "family": "生存"},
+
+    "驾驶（汽车）": {"base": 20, "family": "驾驶"},
+    "驾驶（飞行器）": {"base": 1, "family": "驾驶"},
+    "驾驶（船）": {"base": 1, "family": "驾驶"}
+  },
+  "occupations": [
+    {
+      "id": "antiquarian",
+      "name": "古文物学家/古董收藏家",
+      "tags": ["原作向"],
+      "credit": [30, 70],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["估价", "历史", "图书馆使用", "侦查"],
+      "choices": [
+        {"label": "其他语言", "count": 1, "from": "family:其他语言"},
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "艺术与手艺", "count": 1, "from": "family:艺术与手艺"},
+        {"label": "自选技能", "count": 1, "from": "any"}
+      ]
+    },
+    {
+      "id": "artist",
+      "name": "艺术家",
+      "tags": [],
+      "credit": [9, 50],
+      "point_formulas": [
+        {"label": "教育×2＋意志×2", "terms": [["EDU", 2], ["POW", 2]]},
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]}
+      ],
+      "skills": ["心理学", "侦查"],
+      "choices": [
+        {"label": "艺术与手艺", "count": 1, "from": "family:艺术与手艺"},
+        {"label": "历史或博物学", "count": 1, "from": ["历史", "博物学"]},
+        {"label": "其他语言", "count": 1, "from": "family:其他语言"},
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 2, "from": "any"}
+      ]
+    },
+    {
+      "id": "athlete",
+      "name": "运动员",
+      "tags": [],
+      "credit": [9, 70],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋力量×2", "terms": [["EDU", 2], ["STR", 2]]}
+      ],
+      "skills": ["攀爬", "跳跃", "骑术", "游泳", "投掷"],
+      "choices": [
+        {"label": "格斗", "count": 1, "from": "family:格斗"},
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 1, "from": "any"}
+      ]
+    },
+    {
+      "id": "writer",
+      "name": "作家",
+      "tags": ["原作向"],
+      "credit": [9, 30],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["艺术与手艺（文学）", "历史", "图书馆使用", "母语", "心理学"],
+      "choices": [
+        {"label": "博物学或神秘学", "count": 1, "from": ["博物学", "神秘学"]},
+        {"label": "其他语言", "count": 1, "from": "family:其他语言"},
+        {"label": "自选技能", "count": 1, "from": "any"}
+      ]
+    },
+    {
+      "id": "clergy",
+      "name": "神职人员",
+      "tags": [],
+      "credit": [9, 60],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["会计", "历史", "图书馆使用", "聆听", "心理学"],
+      "choices": [
+        {"label": "其他语言", "count": 1, "from": "family:其他语言"},
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 1, "from": "any"}
+      ]
+    },
+    {
+      "id": "criminal",
+      "name": "罪犯",
+      "tags": [],
+      "credit": [5, 65],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋力量×2", "terms": [["EDU", 2], ["STR", 2]]}
+      ],
+      "skills": ["心理学", "侦查", "潜行"],
+      "choices": [
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "犯罪技能", "count": 4, "from": ["估价", "乔装", "格斗（斗殴）", "射击（手枪）", "锁匠", "机械维修", "妙手"]}
+      ]
+    },
+    {
+      "id": "dilettante",
+      "name": "业余艺术爱好者",
+      "tags": ["原作向"],
+      "credit": [50, 99],
+      "point_formulas": [
+        {"label": "教育×2＋外貌×2", "terms": [["EDU", 2], ["APP", 2]]}
+      ],
+      "skills": ["骑术"],
+      "choices": [
+        {"label": "艺术与手艺", "count": 1, "from": "family:艺术与手艺"},
+        {"label": "射击", "count": 1, "from": "family:射击"},
+        {"label": "其他语言", "count": 1, "from": "family:其他语言"},
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 3, "from": "any"}
+      ]
+    },
+    {
+      "id": "doctor",
+      "name": "医生",
+      "tags": ["原作向"],
+      "credit": [30, 80],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["急救", "语言（拉丁文）", "医学", "心理学", "科学（生物学）", "科学（药学）"],
+      "choices": [
+        {"label": "学术或专业技能", "count": 2, "from": "any"}
+      ]
+    },
+    {
+      "id": "drifter",
+      "name": "流浪者",
+      "tags": [],
+      "credit": [0, 5],
+      "point_formulas": [
+        {"label": "教育×2＋外貌×2", "terms": [["EDU", 2], ["APP", 2]]},
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋力量×2", "terms": [["EDU", 2], ["STR", 2]]}
+      ],
+      "skills": ["攀爬", "跳跃", "聆听", "导航", "潜行"],
+      "choices": [
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 2, "from": "any"}
+      ]
+    },
+    {
+      "id": "engineer",
+      "name": "工程师",
+      "tags": [],
+      "credit": [30, 60],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["艺术与手艺（设计图纸）", "电气维修", "图书馆使用", "机械维修", "操作重型机械", "科学（工程学）", "科学（物理学）"],
+      "choices": [
+        {"label": "自选技能", "count": 1, "from": "any"}
+      ]
+    },
+    {
+      "id": "entertainer",
+      "name": "艺人/演艺人员",
+      "tags": [],
+      "credit": [9, 70],
+      "point_formulas": [
+        {"label": "教育×2＋外貌×2", "terms": [["EDU", 2], ["APP", 2]]}
+      ],
+      "skills": ["艺术与手艺（表演）", "乔装", "聆听", "心理学"],
+      "choices": [
+        {"label": "社交技能", "count": 2, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 2, "from": "any"}
+      ]
+    },
+    {
+      "id": "farmer",
+      "name": "农民",
+      "tags": [],
+      "credit": [9, 30],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋力量×2", "terms": [["EDU", 2], ["STR", 2]]}
+      ],
+      "skills": ["艺术与手艺（农事）", "驾驶（汽车）", "机械维修", "博物学", "操作重型机械", "追踪"],
+      "choices": [
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 1, "from": "any"}
+      ]
+    },
+    {
+      "id": "hacker",
+      "name": "黑客",
+      "tags": ["现代"],
+      "credit": [10, 70],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["计算机使用", "电气维修", "电子学", "图书馆使用", "侦查"],
+      "choices": [
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 2, "from": "any"}
+      ]
+    },
+    {
+      "id": "journalist",
+      "name": "记者",
+      "tags": ["原作向"],
+      "credit": [9, 30],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["艺术与手艺（摄影）", "历史", "图书馆使用", "心理学"],
+      "choices": [
+        {"label": "其他语言", "count": 1, "from": "family:其他语言"},
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 2, "from": "any"}
+      ]
+    },
+    {
+      "id": "lawyer",
+      "name": "律师",
+      "tags": [],
+      "credit": [30, 80],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["会计", "法律", "图书馆使用", "心理学"],
+      "choices": [
+        {"label": "社交技能", "count": 2, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 2, "from": "any"}
+      ]
+    },
+    {
+      "id": "librarian",
+      "name": "图书馆管理员",
+      "tags": ["原作向"],
+      "credit": [9, 35],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["会计", "图书馆使用", "母语"],
+      "choices": [
+        {"label": "其他语言", "count": 1, "from": "family:其他语言"},
+        {"label": "阅读专业", "count": 4, "from": "any"}
+      ]
+    },
+    {
+      "id": "military_officer",
+      "name": "军官",
+      "tags": [],
+      "credit": [20, 70],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋力量×2", "terms": [["EDU", 2], ["STR", 2]]}
+      ],
+      "skills": ["会计", "导航", "心理学"],
+      "choices": [
+        {"label": "射击", "count": 1, "from": "family:射击"},
+        {"label": "社交技能", "count": 2, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "生存", "count": 1, "from": "family:生存"},
+        {"label": "自选技能", "count": 1, "from": "any"}
+      ]
+    },
+    {
+      "id": "missionary",
+      "name": "传教士",
+      "tags": [],
+      "credit": [0, 30],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["机械维修", "医学", "博物学"],
+      "choices": [
+        {"label": "艺术与手艺", "count": 1, "from": "family:艺术与手艺"},
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 2, "from": "any"}
+      ]
+    },
+    {
+      "id": "musician",
+      "name": "音乐家",
+      "tags": [],
+      "credit": [9, 30],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋意志×2", "terms": [["EDU", 2], ["POW", 2]]}
+      ],
+      "skills": ["艺术与手艺（乐器）", "聆听", "心理学"],
+      "choices": [
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 4, "from": "any"}
+      ]
+    },
+    {
+      "id": "parapsychologist",
+      "name": "超心理学家",
+      "tags": [],
+      "credit": [9, 30],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["人类学", "艺术与手艺（摄影）", "历史", "图书馆使用", "神秘学", "心理学"],
+      "choices": [
+        {"label": "其他语言", "count": 1, "from": "family:其他语言"},
+        {"label": "自选技能", "count": 1, "from": "any"}
+      ]
+    },
+    {
+      "id": "pilot",
+      "name": "飞行员",
+      "tags": [],
+      "credit": [20, 70],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]}
+      ],
+      "skills": ["电气维修", "机械维修", "导航", "操作重型机械", "驾驶（飞行器）", "科学（天文学）"],
+      "choices": [
+        {"label": "自选技能", "count": 2, "from": "any"}
+      ]
+    },
+    {
+      "id": "detective",
+      "name": "警探",
+      "tags": ["原作向"],
+      "credit": [20, 50],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋力量×2", "terms": [["EDU", 2], ["STR", 2]]}
+      ],
+      "skills": ["法律", "聆听", "心理学", "侦查"],
+      "choices": [
+        {"label": "表演或乔装", "count": 1, "from": ["艺术与手艺（表演）", "乔装"]},
+        {"label": "射击", "count": 1, "from": "family:射击"},
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 1, "from": "any"}
+      ]
+    },
+    {
+      "id": "police",
+      "name": "警察",
+      "tags": [],
+      "credit": [9, 30],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋力量×2", "terms": [["EDU", 2], ["STR", 2]]}
+      ],
+      "skills": ["急救", "法律", "心理学", "侦查"],
+      "choices": [
+        {"label": "格斗", "count": 1, "from": "family:格斗"},
+        {"label": "射击", "count": 1, "from": "family:射击"},
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "汽车驾驶或骑术", "count": 1, "from": ["驾驶（汽车）", "骑术"]}
+      ]
+    },
+    {
+      "id": "private_eye",
+      "name": "私家侦探",
+      "tags": [],
+      "credit": [9, 30],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋力量×2", "terms": [["EDU", 2], ["STR", 2]]}
+      ],
+      "skills": ["艺术与手艺（摄影）", "乔装", "法律", "图书馆使用", "心理学", "侦查"],
+      "choices": [
+        {"label": "社交技能", "count": 1, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 1, "from": "any"}
+      ]
+    },
+    {
+      "id": "professor",
+      "name": "教授",
+      "tags": ["原作向"],
+      "credit": [20, 70],
+      "point_formulas": [
+        {"label": "教育×4", "terms": [["EDU", 4]]}
+      ],
+      "skills": ["图书馆使用", "母语", "心理学"],
+      "choices": [
+        {"label": "其他语言", "count": 1, "from": "family:其他语言"},
+        {"label": "学术或专业技能", "count": 4, "from": "any"}
+      ]
+    },
+    {
+      "id": "soldier",
+      "name": "士兵",
+      "tags": [],
+      "credit": [9, 30],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋力量×2", "terms": [["EDU", 2], ["STR", 2]]}
+      ],
+      "skills": ["闪避", "潜行"],
+      "choices": [
+        {"label": "攀爬或游泳", "count": 1, "from": ["攀爬", "游泳"]},
+        {"label": "格斗", "count": 1, "from": "family:格斗"},
+        {"label": "射击", "count": 1, "from": "family:射击"},
+        {"label": "生存", "count": 1, "from": "family:生存"},
+        {"label": "急救、机械维修或其他语言", "count": 2, "from": ["急救", "机械维修", "语言（拉丁文）"]}
+      ]
+    },
+    {
+      "id": "tribesman",
+      "name": "部落成员",
+      "tags": [],
+      "credit": [0, 15],
+      "point_formulas": [
+        {"label": "教育×2＋敏捷×2", "terms": [["EDU", 2], ["DEX", 2]]},
+        {"label": "教育×2＋力量×2", "terms": [["EDU", 2], ["STR", 2]]}
+      ],
+      "skills": ["攀爬", "博物学", "聆听", "神秘学", "侦查", "游泳"],
+      "choices": [
+        {"label": "格斗或投掷", "count": 1, "from": ["格斗（斗殴）", "投掷"]},
+        {"label": "生存", "count": 1, "from": "family:生存"}
+      ]
+    },
+    {
+      "id": "zealot",
+      "name": "狂热者",
+      "tags": [],
+      "credit": [0, 30],
+      "point_formulas": [
+        {"label": "教育×2＋外貌×2", "terms": [["EDU", 2], ["APP", 2]]},
+        {"label": "教育×2＋意志×2", "terms": [["EDU", 2], ["POW", 2]]}
+      ],
+      "skills": ["历史", "心理学", "潜行"],
+      "choices": [
+        {"label": "社交技能", "count": 2, "from": ["取悦", "话术", "恐吓", "说服"]},
+        {"label": "自选技能", "count": 3, "from": "any"}
+      ]
+    }
+  ]
+}

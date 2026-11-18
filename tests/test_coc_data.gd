@@ -1,0 +1,36 @@
+extends RefCounted
+
+const CoCData = preload("res://Sctipt/CoC/CoCData.gd")
+
+func run(t) -> void:
+	var data: Dictionary = CoCData.load_data()
+	t.expect_true(data.has("skills"), "有 skills")
+	t.expect_true(data.has("occupations"), "有 occupations")
+	t.expect(int(data["skills"]["侦查"]["base"]), 25, "侦查基础值")
+	t.expect(data["skills"]["闪避"]["base"], "DEX/2", "闪避是动态基础值")
+	t.expect(data["skills"]["母语"]["base"], "EDU", "母语是动态基础值")
+	t.expect(int(data["skills"]["克苏鲁神话"]["base"]), 0, "克苏鲁神话基础 0")
+	t.expect_true(data["skills"].size() >= 90, "技能表完整（约 97 键）")
+	t.expect(int(data["skills"]["会计"]["base"]), 5, "会计基础")
+	t.expect(int(data["skills"]["动物驯养"]["base"]), 5, "动物驯养基础")
+	t.expect(int(data["skills"]["格斗（斗殴）"]["base"]), 25, "格斗专精基础")
+	t.expect(int(data["skills"]["射击（步枪）"]["base"]), 25, "射击专精基础")
+	t.expect(int(data["skills"]["射击（霰弹枪）"]["base"]), 25, "霰弹枪专精基础")
+	t.expect(int(data["skills"]["科学（天文学）"]["base"]), 1, "科学专精基础")
+	t.expect(int(data["skills"]["科学（数学）"]["base"]), 10, "数学按本译文为 10")
+	t.expect(int(data["skills"]["艺术与手艺（摄影）"]["base"]), 5, "艺术专精基础")
+	t.expect(int(data["skills"]["驾驶（飞行器）"]["base"]), 1, "驾驶专精基础")
+	t.expect(data["skills"]["格斗（斗殴）"]["family"], "格斗", "family 分组字段")
+	t.expect_true(data["occupations"].size() >= 28, "完整 28 个职业")
+	var names := []
+	for o in data["occupations"]:
+		names.append(str(o.get("name", "")))
+	t.expect_true(names.has("私家侦探"), "有私家侦探")
+	t.expect_true(names.has("记者"), "有记者")
+	t.expect_true(names.has("医生"), "有医生")
+	t.expect_true(names.has("黑客"), "有黑客")
+	t.expect_true(names.has("士兵"), "有士兵")
+	t.expect_true(names.has("狂热者"), "有狂热者")
+	var pi := CoCData.occupation_by_name("私家侦探")
+	t.expect([int(pi["credit"][0]), int(pi["credit"][1])], [9, 30], "私家侦探信用区间")
+	t.expect_true(pi["choices"].size() >= 2, "私家侦探有选择组")
