@@ -6,11 +6,23 @@ extends Node
 
 const SAVE_PATH := "user://save_data.json"
 
+const SheetScript = preload("res://Sctipt/CoC/CharacterSheet.gd")
+const DiceScript = preload("res://Sctipt/CoC/CoCDice.gd")
+const RulesScript = preload("res://Sctipt/CoC/CoCRules.gd")
+
+## 检定结束时发出，表现层（结果卡/3D 骰子）只监听这个信号。
+signal check_resolved(result: Dictionary)
+
+## 由 CharacterDB 注入；测试可替换成固定角色卡。
+var sheet_provider: Callable
+
 ## 所有剧情变量：name -> bool / float / String
 var vars: Dictionary = {}
 
 
 func _ready() -> void:
+	if not sheet_provider.is_valid():
+		sheet_provider = func(): return CharacterDB.active_sheet()
 	# 不自动 load_save()：当前没有主菜单，直接读旧档会让分支变量污染新局。
 	# 状态目前只做单向记录（结局），record_ending() 自己会存档。
 	print("[GameState] 存档路径: %s" % ProjectSettings.globalize_path(SAVE_PATH))
@@ -26,7 +38,8 @@ func evaluate_conditions(conds: Array) -> bool:
 	return true
 
 
-# 单条条件 [kind, name, op, value]。变量缺失 -> false（保守：选项只有条件可证成立才显示）
+# 单条条件 [kind, name, op, value]。
+# flag/num/str 读 GameState.vars；skill/stat 读当前角色卡（变量缺失 -> false）。
 func evaluate_condition(cond) -> bool:
 	if not (cond is Array) or cond.size() < 4:
 		return false
@@ -34,36 +47,74 @@ func evaluate_condition(cond) -> bool:
 	var var_name := str(cond[1])
 	var op := str(cond[2])
 	var expected = cond[3]
-	if not vars.has(var_name):
-		return false
-	var actual = vars[var_name]
 	match kind:
 		"flag":
-			var a := bool(actual)
-			var b := bool(expected)
-			match op:
-				"==": return a == b
-				"!=": return a != b
+			if not vars.has(var_name):
+				return false
+			return _compare_flag(bool(vars[var_name]), bool(expected), op)
 		"num":
-			var a := float(actual)
-			var b := float(expected)
-			match op:
-				"==": return is_equal_approx(a, b)
-				"!=": return not is_equal_approx(a, b)
-				">": return a > b
-				"<": return a < b
-				">=": return a >= b
-				"<=": return a <= b
+			if not vars.has(var_name):
+				return false
+			return _compare_num(float(vars[var_name]), float(expected), op)
 		"str":
-			var a := str(actual)
-			var b := str(expected)
-			match op:
-				"==": return a == b
-				"!=": return a != b
-				">": return a > b
-				"<": return a < b
-				">=": return a >= b
-				"<=": return a <= b
+			if not vars.has(var_name):
+				return false
+			return _compare_str(str(vars[var_name]), str(expected), op)
+		"skill":
+			var s = _active_sheet()
+			if s == null:
+				return false
+			return _compare_num(float(s.skill_value(var_name)), float(expected), op)
+		"stat":
+			var s = _active_sheet()
+			if s == null:
+				return false
+			return _compare_num(float(_stat_value(s, var_name)), float(expected), op)
+	return false
+
+
+func _active_sheet():
+	if not sheet_provider.is_valid():
+		return null
+	return sheet_provider.call()
+
+
+func _stat_value(s, stat_name: String) -> int:
+	match stat_name:
+		"HP", "MP", "SAN", "MOV", "BUILD":
+			return int(s.derived().get(stat_name, 0))
+		"LUCK":
+			return int(s.luck())
+		_:
+			return int(s.characteristic(stat_name))
+
+
+func _compare_flag(a: bool, b: bool, op: String) -> bool:
+	match op:
+		"==": return a == b
+		"!=": return a != b
+	return false
+
+
+func _compare_num(a: float, b: float, op: String) -> bool:
+	match op:
+		"==": return is_equal_approx(a, b)
+		"!=": return not is_equal_approx(a, b)
+		">": return a > b
+		"<": return a < b
+		">=": return a >= b
+		"<=": return a <= b
+	return false
+
+
+func _compare_str(a: String, b: String, op: String) -> bool:
+	match op:
+		"==": return a == b
+		"!=": return a != b
+		">": return a > b
+		"<": return a < b
+		">=": return a >= b
+		"<=": return a <= b
 	return false
 
 
@@ -91,6 +142,29 @@ func apply_effects(effects: Array) -> void:
 					_set_var(var_name, float(vars.get(var_name, 0.0)) + float(value))
 			"str":
 				_set_var(var_name, str(value))
+			"check":
+				_run_check(var_name, op, str(value))
+
+
+## 检定：["check", 技能名, 难度, 结果变量名]。
+## 结果变量写等级（0-5）、_success（bool）、_roll（D100）。
+func _run_check(skill_name: String, difficulty: String, store_var: String) -> void:
+	var s = _active_sheet()
+	if s == null:
+		push_warning("check 效果没有可用角色卡")
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var dice: Dictionary = DiceScript.d100(rng)
+	var result: Dictionary = RulesScript.level_for(int(dice["value"]), s.skill_value(skill_name), difficulty)
+	result["skill"] = skill_name
+	result["roll"] = int(dice["value"])
+	result["difficulty"] = difficulty
+	result["store_var"] = store_var
+	_set_var(store_var, int(result["level"]))
+	_set_var(store_var + "_success", bool(result["success"]))
+	_set_var(store_var + "_roll", int(result["roll"]))
+	check_resolved.emit(result)
 
 
 # 统一写入入口：所有变量改动都走这里，自动打印变动（供 Debug 全局监视）
@@ -98,7 +172,9 @@ func _set_var(var_name: String, value) -> void:
 	var old = vars.get(var_name, null)
 	vars[var_name] = value
 	if old != value:
-		Debug.log_change(var_name, old, value, "GameState")
+		var dbg := get_node_or_null("/root/Debug") if is_inside_tree() else null
+		if dbg != null and dbg.has_method("log_change"):
+			dbg.log_change(var_name, old, value, "GameState")
 
 
 # ===== 结局 =====
