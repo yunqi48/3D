@@ -8,6 +8,10 @@
 
 **Tech Stack:** Godot 4.7.2（GDScript）、JSON、headless `SceneTree` 测试（仓库现有自写断言框架）。
 
+**状态：** 已实现（2026-11-19，分支 `feature/coc-character-system`）。当前 headless 测试 **206 checks / 0 failures**。实际实现与原始计划的差异、以及最终使用方法见 §0.1 与 §10。
+
+> 实现后的最终检定形态：**节点级 `check` = 被动检定，选项级 `check` = 主动检定**，两者都有 `success` / `failure` 两个出口。原始计划里 `GameState` 的 `["check", ...]` 效果作为兼容旧数据的简写保留，不再是对话作者的主要配置方式。
+
 ---
 
 ## 0. 现状与依据（已验证）
@@ -37,6 +41,46 @@ GODOT="/d/Software/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.6
 > ```bash
 > "$GODOT" --headless --path . --editor --quit
 > ```
+
+---
+
+## 0.1 实现进度（2026-11-19）
+
+| 任务 | 状态 | 实际落点 / 偏差 |
+|---|---|---|
+| 1 规则数据 | ✅ | `Text/CoCData.json`：**97 个技能键 + 28 个职业**（不是子集） |
+| 2 d100 / 奖励惩罚骰 | ✅ | `Sctipt/CoC/CoCDice.gd` |
+| 3 成功等级 / 难度 / 大失败 | ✅ | `Sctipt/CoC/CoCRules.gd` |
+| 4 派生值 / DB / MOV | ✅ | `CoCRules.derived()`、`db_build()` |
+| 5 年龄调整 | ✅ | `CoCRules.apply_age()`；15–19 幸运双掷由向导处理 |
+| 6 角色卡包装 | ✅ | `Sctipt/CoC/CharacterSheet.gd`；信用评级走 `credit_rating` 字段 |
+| 7 创建预算 | ✅ | `Sctipt/CoC/CharacterCreation.gd` |
+| 8 CharacterDB | ✅ | 新增 `active()` / `active_sheet()` / `sheet_for()`；保存时校验 sheet 与玩家唯一性 |
+| 9 `skill` / `stat` 条件 | ✅ | `GameState.evaluate_condition()` |
+| 10 检定入口 | ✅ | 新增 `GameState.roll_check()` 与 `check_resolved` 信号；旧 `set` 的 `check` 保留兼容 |
+| 11 结果卡 | ✅ | `Dode/CheckPopup.gd`，由 `mainpanle.gd` 接入 |
+| 12 调查员面板 | ✅ | `addons/character_editor/sheet_panel.gd`；**没有 Tab**，身份字段在上、面板在下 |
+| 13 创建向导 | ✅ | `addons/character_editor/creation_wizard.gd`；自动分配技能点，创建后可在面板微调 |
+| 14 对话图编辑器 | ✅ | 节点/选项均可配置 `check`；节点显示 `✓成功` / `✗失败` 两个出口 |
+| 15 演示与收尾 | ⚠️ 部分 | `Text/DialogueChecksDemo.json`、校验器与测试已完成；**编辑器 UI 的手动验收清单待逐项点过** |
+
+**最终检定设计（覆盖原 Task 10 的效果式写法）：**
+
+```json
+"check": {
+  "skill": "聆听",
+  "difficulty": "regular",
+  "bonus": 0,
+  "penalty": 0,
+  "success": "Scene.success",
+  "failure": "Scene.failure"
+}
+```
+
+- 放在**节点**上 = 被动：台词打完后自动掷。
+- 放在**选项**上 = 主动：玩家点选后才掷。
+- `success` / `failure` 留空回退到该节点/选项的 `links`。
+- 旧的 `"set": [["check", "侦查", "regular", "var"]]` 仍可用，但它只写变量、不自动分支。
 
 ---
 
@@ -1098,6 +1142,8 @@ git commit -m "feat: support skill and stat conditions in dialogue"
 
 ### Task 10: check 效果与 check_resolved 信号
 
+> **实现备注：** 最终采用 §0.1 的节点/选项 `check` 对象作为作者入口；本节描述的 `["check", 技能, 难度, 变量]` 效果保留兼容旧数据，内部改为调用 `GameState.roll_check()`。
+
 **Files:**
 - Modify: `Sctipt/GameState.gd:73-94`
 - Modify: `tests/test_coc_dialogue.gd`
@@ -1274,6 +1320,8 @@ git commit -m "feat: show skill check result popup in dialogue"
 
 ### Task 12: 角色编辑器——调查员面板
 
+> **实现备注：** 最终没有使用 `TabContainer`。右侧上方保留身份字段（PID/名字/颜色/立绘/预览），下方直接是「— 调查员 —」面板；创建向导入口在面板顶部。
+
 **Files:**
 - Create: `addons/character_editor/sheet_panel.gd`
 - Modify: `addons/character_editor/character_editor.gd`
@@ -1319,6 +1367,8 @@ git commit -m "feat: add character sheet editor panel"
 ---
 
 ### Task 13: 创建调查员向导
+
+> **实现备注：** 向导会自动把本职点/兴趣点平均分配到可用技能（信用评级优先）；创建完成后进入「调查员」面板手动微调。面板只校验数值范围，不强制还原本职/兴趣预算。
 
 **Files:**
 - Create: `addons/character_editor/creation_wizard.gd`
@@ -1464,7 +1514,7 @@ git commit -m "test: add CoC check demo and finish character system plan"
 1. **数据兼容**：`Text/Characters.json` 旧条目不加 `sheet` 也能加载；编辑器保存不丢未知字段。
 2. **规则正确**：属性/派生值/DB/年龄/技能点/成功等级与大失败阈值符合第 4 节，测试覆盖边界值。
 3. **创建可用**：能通过向导创建一个合法调查员，非法输入无法保存。
-4. **对话可用**：节点级 `check` 能弹出结果卡，并把等级写入变量；选项 `skill`/`stat` 条件按角色卡求值。
+4. **对话可用**：节点级 `check`（被动）在台词打完后自动掷骰，选项级 `check`（主动）点选后掷骰；成功/失败跳转正确；`skill`/`stat` 条件按角色卡求值。
 5. **编辑器可用**：角色编辑器能编辑完整角色卡；对话图编辑器能配置新条件和效果。
 6. **零回归**：现有测试全过，`Text/Text.json` 对话照常运行。
 
@@ -1477,7 +1527,7 @@ git commit -m "test: add CoC check demo and finish character system plan"
 | `class_name` 新脚本在 headless 首次运行未注册 | 测试用 `preload`；必要时先用编辑器打开项目一次 |
 | 角色编辑器 UI 膨胀难维护 | 拆出 `sheet_panel.gd` / `creation_wizard.gd`，主编辑器只做集成 |
 | 中文字符串比较/技能名拼写不一致 | 所有技能名以 `CoCData.json` 为唯一来源；UI 下拉不手填 |
-| `check` 在选项求值阶段被重复触发 | 只在节点级 `set` 执行；`if` 只读结果变量，不再掷骰 |
+| 检定被重复触发 | 节点/选项进入时只掷一次；`if` 条件只读结果变量，不掷骰；结果卡期间锁住推进 |
 | 导出版 `res://` 只读 | 角色卡只在编辑器写；运行时状态留给 `user://` 存档（本期不做） |
 | 规则书数据录入错误 | 本计划第 3、4 节已核对规则书；新增数据必须写测试断言 |
 
@@ -1493,3 +1543,236 @@ git commit -m "test: add CoC check demo and finish character system plan"
 4. 对抗检定与孤注一掷 UI。
 5. NPC/怪物数据卡；调查员手册中的扩展职业（本期的 28 个范例职业已覆盖规则书第三章）。
 6. 从规则书 Markdown 自动抽取技能/职业数据（人工校对后合并）。
+
+---
+
+## 10. 使用手册（当前实现）
+
+### 10.1 角色数据与玩家角色
+
+角色仍以 `Text/Characters.json` 为唯一真源；调查员数据放在可选的 `sheet` 字段里：
+
+```json
+{
+  "pid": 1,
+  "name": "Moss",
+  "color": "#7fb3ff",
+  "avatar": "",
+  "is_player": true,
+  "sheet": {
+    "system": "coc7e",
+    "age": 30,
+    "occupation": "记者",
+    "point_formula": 0,
+    "credit_rating": 15,
+    "characteristics": {
+      "STR": 50, "CON": 50, "SIZ": 50, "DEX": 50,
+      "APP": 50, "INT": 50, "POW": 50, "EDU": 50
+    },
+    "luck": 50,
+    "skills": {"侦查": 60, "聆听": 45},
+    "background": {
+      "description": "", "beliefs": "", "people": "",
+      "locations": "", "possessions": "", "traits": ""
+    }
+  }
+}
+```
+
+规则：
+
+- `is_player: true` 是玩家角色；最多一个。
+- 没有 `is_player` 时，`CharacterDB.active()` 回退到**第一个带 `sheet` 的角色**；再没有就回退到列表第一个。
+- `skills` 只写与基础值不同的技能；读取时缺省回退到 `Text/CoCData.json` 的基础值。
+- `闪避` 的基础值是 `DEX/2`，`母语` 是 `EDU`，`信用评级` 直接读 `credit_rating`。
+- `sheet` 可选，老角色不加也能正常加载；用角色编辑器保存后会补上。
+
+**推荐创建流程：**
+
+1. Godot 编辑器 → **Project → Tools → 打开角色编辑器**
+2. 选中角色，填写上方身份字段（PID / 名字 / 颜色 / 立绘）
+3. 下方「调查员」面板 → **创建向导…** 或「生成空白角色卡」
+4. 勾选「玩家角色」→ **保存角色表**
+
+创建向导会：掷属性、应用年龄调整（EDU 增强检定、15–19 幸运双掷）、选职业/公式/信用评级、选职业选择组，并自动分配本职/兴趣点。创建后可在面板里直接改属性、技能总值和背景。
+
+### 10.2 被动检定（节点级）
+
+放在节点上，进入节点、**台词打完后自动掷骰**。适合聆听、灵感、侦查到异常之类的“守秘人主动要求”的检定。
+
+```json
+{
+  "DialogueName": "Hall.003",
+  "content": "你停下脚步，侧耳倾听。",
+  "links": "Hall.004",
+  "check": {
+    "skill": "聆听",
+    "difficulty": "regular",
+    "bonus": 0,
+    "penalty": 0,
+    "success": "Hall.003a",
+    "failure": "Hall.003b"
+  }
+}
+```
+
+流程：
+
+1. 显示台词并打字
+2. 打完（或玩家跳过打字）后自动掷 D100
+3. 弹结果卡：技能、D100、目标、成功等级
+4. 点“继续” → 按 `success` / `failure` 跳转
+5. 两个目标留空 → 回退到节点的 `links`
+
+限制：
+
+- 被动检定节点不要再放 `choices`，运行时检定优先，选项不会显示（校验器会警告）。
+- 结局节点上的检定不会执行（校验器会警告）。
+
+### 10.3 主动检定（选项级）
+
+放在选项上，**玩家点选后才掷骰**。适合“搜查书桌（侦查）”“说服守卫（说服）”这类玩家主动尝试。
+
+```json
+{
+  "DialogueName": "Desk.001",
+  "content": "房间中央有一张落满灰尘的书桌。",
+  "links": null,
+  "choices": [
+    {
+      "text": "搜查书桌（侦查）",
+      "links": null,
+      "check": {
+        "skill": "侦查",
+        "difficulty": "regular",
+        "bonus": 0,
+        "penalty": 0,
+        "success": "Desk.001a",
+        "failure": "Desk.001b"
+      }
+    },
+    {"text": "离开房间", "links": "Desk.010"}
+  ]
+}
+```
+
+流程：
+
+1. 选项被点选 → 先执行选项级 `set`
+2. 掷 D100 → 结果卡
+3. 点“继续” → 按 `success` / `failure` 跳转
+4. 目标留空 → 回退到选项的 `links`
+
+普通选项（没有 `check`）保持原行为，直接走 `links`。
+
+### 10.4 运行时与结果卡
+
+统一入口在 `GameState`：
+
+```gdscript
+var result := GameState.roll_check("侦查", "regular", 0, 0)
+```
+
+返回：
+
+```gdscript
+{
+  "skill": "侦查",
+  "roll": 42,
+  "target": 60,
+  "level": 2,              # 0 大失败 … 5 大成功
+  "level_name": "常规成功",
+  "success": true,
+  "difficulty": "regular",
+  "bonus": 0,
+  "penalty": 0
+}
+```
+
+同时发出：
+
+```gdscript
+GameState.check_resolved(result)
+```
+
+`Dode/mainpanle.gd` 监听它并弹 `Dode/CheckPopup.gd`；以后接 3D 骰子只需要换监听者，不改对话逻辑。
+
+没有可用角色卡时 `roll_check` 返回 `{"error": "no_sheet"}`，对话直接走失败目标，不弹结果卡。
+
+**兼容旧数据：** 节点/选项的 `set` 里仍可使用：
+
+```json
+["check", "侦查", "regular", "look_result"]
+```
+
+它会写入 `look_result`（等级）、`look_result_success`、`look_result_roll`，但不会自动分支；分支仍需在后续节点用 `if` 判断。新内容建议用上面的 `check` 对象。
+
+### 10.5 编辑器操作
+
+**角色编辑器：**
+
+- 打开：Project → Tools → 打开角色编辑器
+- 上方：PID / 名字 / 颜色 / 立绘 / 预览
+- 下方调查员面板：玩家角色、年龄、职业、信用评级、属性/幸运、派生值、技能（搜索 + 按家族分组）、背景
+- 保存前会校验：属性 1–99、年龄 15–89、技能 0–99、职业信用区间、最多一个玩家角色
+
+**对话图编辑器：**
+
+- 选中节点 → Inspector 里的「节点检定（进入自动掷，被动）」
+- 选中选项 → Inspector 里的「选项检定（点选后掷，主动）」
+- 勾选“启用检定”后填写：技能、难度、奖励/惩罚骰、成功目标、失败目标
+- 节点/选项会显示 `✓ 成功→` 和 `✗ 失败→` 两个端口，可以直接拖线
+- 校验器会检查：技能为空、难度非法、目标悬空、检定与 `choices`/`ending` 冲突
+
+### 10.6 条件 / 效果速查
+
+**条件 `if`：**
+
+| 类型 | 示例 | 读取来源 |
+|---|---|---|
+| `flag` | `["flag", "has_chip", "==", true]` | `GameState.vars` |
+| `num` | `["num", "trust", ">=", 2]` | `GameState.vars` |
+| `str` | `["str", "route", "==", "left"]` | `GameState.vars` |
+| `skill` | `["skill", "侦查", ">=", 50]` | 当前玩家角色卡 |
+| `stat` | `["stat", "SAN", ">=", 30]` | 属性或派生值：STR/CON/…、HP/MP/SAN/MOV/BUILD/LUCK |
+
+`skill` / `stat` 没有角色卡时返回 false。
+
+**效果 `set`：**
+
+| 类型 | 示例 |
+|---|---|
+| `flag` | `["flag", "met_moss", "set", true]` |
+| `num` | `["num", "trust", "add", 1]` |
+| `str` | `["str", "route", "set", "left"]` |
+| `check`（兼容） | `["check", "侦查", "regular", "look_result"]` |
+
+### 10.7 测试与演示
+
+```bash
+GODOT="/d/Software/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe"
+"$GODOT" --headless --path . --editor --quit          # 新脚本后先扫描全局类
+"$GODOT" --headless --path . --script res://tests/run_tests.gd
+```
+
+当前预期：`checks=206 failures=0`、`ALL TESTS PASSED`。
+
+**检定演示：** `Text/DialogueChecksDemo.json`
+
+1. 确认至少有一个角色带 `sheet`（当前数据里 Moss / 七夏 / 林岚 都有）
+2. 打开 `Scene/mainpanle.tscn`，临时设置：
+   - `dialogue_path = res://Text/DialogueChecksDemo.json`
+   - `auto_start_entry = Demo.001`
+3. F6 运行：
+   - Demo.001 → 聆听被动检定 → 结果卡 → 成功/失败台词
+   - Demo.002 → 选“搜查书桌（侦查）” → 主动检定 → 成功/失败台词
+4. 验收后还原场景里的临时设置
+
+### 10.8 已知限制
+
+- 结果卡目前必须点“继续”；没有自动关闭或 3D 骰子动画。
+- 主动检定的技能名写在选项文案里（如“搜查书桌（侦查）”），编辑器不会自动追加。
+- 创建向导自动分配技能点；调查员面板不强制校验本职/兴趣预算，只校验数值范围。
+- 运行时 HP/MP/SAN/LUCK 的当前值还没有独立存档；本期只做角色卡上限与检定。
+- 对抗检定、孤注一掷、花费幸运值、理智/战斗/魔法尚未接入 UI。
+- `check` 与 `choices` / `ending` 同时存在时，运行时优先级固定（检定优先 / 结局优先），校验器会给警告。

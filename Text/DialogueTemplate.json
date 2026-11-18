@@ -67,5 +67,44 @@
 			"subtitle": "一行副标题",
 			"next_scene": "res://Scene/main.tscn"
 		}
+	},
+	{
+		"_comment": "============================================== 节点D：被动检定（节点级 check） ==============================================\n\n进入节点、台词打完后自动掷骰（例如聆听）。\ncheck.skill = 技能名；difficulty = regular/hard/extreme；bonus/penalty = 奖励/惩罚骰。\nsuccess / failure 是成功、失败要跳到的 DialogueName；留空则回退到 links。\n注意：被动检定节点不要再放 choices；结局节点上的 check 不会执行。",
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.010",
+		"attributes": {"name": "叙述", "pid": 1},
+		"content": "你停下脚步，侧耳倾听。",
+		"links": null,
+		"check": {
+			"skill": "聆听",
+			"difficulty": "regular",
+			"bonus": 0,
+			"penalty": 0,
+			"success": "Bunker.011",
+			"failure": "Bunker.012"
+		}
+	},
+	{
+		"_comment": "============================================== 节点E：主动检定（选项级 check） ==============================================\n\n玩家点选选项后才掷骰（例如搜查、说服）。\n选项里的 check 字段与节点级相同；点选后先执行选项级 set，再掷骰、弹结果卡，最后按 success/failure 跳转。\n普通选项（没有 check）仍然直接走 links。",
+		"Scene": "Bunker",
+		"DialogueName": "Bunker.020",
+		"attributes": {"name": "叙述", "pid": 1},
+		"content": "房间中央有一张落满灰尘的书桌。",
+		"links": null,
+		"choices": [
+			{
+				"text": "搜查书桌（侦查）",
+				"links": null,
+				"check": {
+					"skill": "侦查",
+					"difficulty": "regular",
+					"bonus": 0,
+					"penalty": 0,
+					"success": "Bunker.021",
+					"failure": "Bunker.022"
+				}
+			},
+			{"text": "离开房间", "links": "Bunker.003"}
+		]
 	}
 ]
