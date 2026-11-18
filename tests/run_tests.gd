@@ -5,6 +5,7 @@ const TESTS := [
 	"res://tests/test_validator.gd",
 	"res://tests/test_auto_layout.gd",
 	"res://tests/test_json_io.gd",
+	"res://tests/test_characters.gd",
 ]
 
 var _checks := 0

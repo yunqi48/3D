@@ -34,13 +34,7 @@ var current_dialogue_path: String = ""
 ## 结局横幅展示后是否自动跳转到 next_scene（暂无目标场景，先保持 false）
 const AUTO_NEXT_SCENE: bool = false
 
-## pid -> 说话人名字颜色（与正文 BBCode 里用过的色一致）
-const SPEAKER_COLORS := {
-	1: Color("#7fb3ff"),   # AI-9   冷青
-	2: Color("#ffcc66"),   # 幸存者 暖琥珀
-	3: Color("#7fff8f"),   # 林岚   草绿
-}
-const SPEAKER_COLOR_DEFAULT := Color(0.68, 0.68, 0.68)
+## 说话人颜色/默认名字统一从 CharacterDB（Text/Characters.json）读取
 
 ## 结局已展示：锁住推进
 var _dialogue_over: bool = false
@@ -188,13 +182,18 @@ func _show_dialogue(index: int) -> void:
 	GameState.apply_effects(d.get("set", []))
 	$EndingBanner.hide()
 
-	# pid 配色：说话人名字着色
+	# pid 配色：说话人名字着色（角色表优先，节点里的 name 可覆盖）
 	var pid := int(d.get("pid", -1))
-	$SpeakerText.add_theme_color_override("font_color", SPEAKER_COLORS.get(pid, SPEAKER_COLOR_DEFAULT))
-	$SpeakerText.text = "%s:" % d.name
+	var speaker_name := str(d.get("name", ""))
+	if speaker_name.is_empty():
+		speaker_name = CharacterDB.name_for(pid)
+	$SpeakerText.add_theme_color_override("font_color", CharacterDB.color_for(pid))
+	$SpeakerText.text = "%s:" % speaker_name
 
-	# 立绘路径已解析，暂未渲染
-	_current_avatar = d.get("avatar", "")
+	# 立绘：节点里没写就用角色表里的默认立绘
+	_current_avatar = str(d.get("avatar", ""))
+	if _current_avatar.is_empty():
+		_current_avatar = str(CharacterDB.get_character(pid).get("avatar", ""))
 
 	$SpeakText.text = d.text
 	_clear_choices()

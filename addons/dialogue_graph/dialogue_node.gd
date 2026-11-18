@@ -1,11 +1,6 @@
 class_name DialogueGraphNode
 extends GraphNode
 
-const PID_COLORS := {
-	1: Color("7fb3ff"),   # AI-9 青
-	2: Color("ffb84d"),   # 幸存者 琥珀
-	3: Color("7fd88f"),   # 林岚 绿
-}
 const DEF_COLOR := Color("9aa0a6")
 const CHOICE_COLOR := Color("e0a44c")
 const DEAD_COLOR := Color("c05050")
@@ -23,8 +18,13 @@ func refresh() -> void:
 	var d: Dictionary = graph.nodes[node_index]
 	var attrs: Dictionary = d.get("attributes", {})
 	var pid := int(attrs.get("pid", -1))
-	title = "%s  ·  %s" % [graph.get_name_at(node_index), str(attrs.get("name", "?"))]
-	add_theme_color_override("title_color", PID_COLORS.get(pid, Color.WHITE))
+	var speaker := str(attrs.get("name", ""))
+	if speaker.is_empty():
+		speaker = CharacterDB.name_for(pid)
+	if speaker.is_empty():
+		speaker = "?"
+	title = "%s  ·  %s" % [graph.get_name_at(node_index), speaker]
+	add_theme_color_override("title_color", CharacterDB.color_for(pid))
 
 	for c in get_children():
 		remove_child(c)
