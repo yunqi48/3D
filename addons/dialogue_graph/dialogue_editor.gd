@@ -395,8 +395,15 @@ func _process(delta: float) -> void:
 		dir.y = 1.0
 	if dir == Vector2.ZERO:
 		return
-	var offset := graph_edit.scroll_offset + dir * EDGE_PAN_SPEED * delta
-	graph_edit.scroll_offset = Vector2(maxf(0.0, offset.x), maxf(0.0, offset.y))
+	# 只改正在平移的轴，并且不手动 clamp（GraphEdit 自己处理边界）。
+	# 之前每帧把两个轴都写回并 max(0)，会把引擎算出来的负 y 强制拉回 0，
+	# 表现就是靠近左边缘时视角突然向下跳。
+	var offset := graph_edit.scroll_offset
+	if dir.x != 0.0:
+		offset.x += dir.x * EDGE_PAN_SPEED * delta
+	if dir.y != 0.0:
+		offset.y += dir.y * EDGE_PAN_SPEED * delta
+	graph_edit.scroll_offset = offset
 
 func _clear_inspector() -> void:
 	for c in inspector.get_children():
