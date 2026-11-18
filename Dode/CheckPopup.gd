@@ -1,0 +1,63 @@
+extends Control
+
+## 技能检定结果卡：盖在对话面板上，点“继续”后恢复对话推进。
+## 3D 骰子以后接同一份 GameState.check_resolved 数据，不用改对话逻辑。
+
+signal dismissed
+
+var _panel: PanelContainer
+var _title: Label
+var _body: RichTextLabel
+var _button: Button
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_panel.custom_minimum_size = Vector2(380, 0)
+	add_child(_panel)
+
+	var box := VBoxContainer.new()
+	_panel.add_child(box)
+
+	_title = Label.new()
+	_title.add_theme_font_size_override("font_size", 20)
+	box.add_child(_title)
+
+	_body = RichTextLabel.new()
+	_body.bbcode_enabled = true
+	_body.fit_content = true
+	_body.scroll_active = false
+	_body.custom_minimum_size = Vector2(0, 96)
+	box.add_child(_body)
+
+	_button = Button.new()
+	_button.text = "继续"
+	_button.pressed.connect(_dismiss)
+	box.add_child(_button)
+
+	hide()
+
+
+func show_result(result: Dictionary) -> void:
+	_title.text = "%s检定" % str(result.get("skill", ""))
+	var ok := bool(result.get("success", false))
+	var color := "#7fd88f" if ok else "#ff6b6b"
+	var difficulty := str(result.get("difficulty", "regular"))
+	var difficulty_text: String = str({"regular": "常规", "hard": "困难", "extreme": "极难"}.get(difficulty, difficulty))
+	_body.text = "[color=#%s]%s[/color]\nD100 = %d    目标 ≤ %d\n需要：%s成功" % [
+		color, str(result.get("level_name", "")), int(result.get("roll", 0)),
+		int(result.get("target", 0)), difficulty_text,
+	]
+	show()
+	_button.grab_focus()
+
+
+func _dismiss() -> void:
+	hide()
+	dismissed.emit()

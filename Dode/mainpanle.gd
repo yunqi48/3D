@@ -42,10 +42,22 @@ var _dialogue_over: bool = false
 var _active: bool = false
 ## 当前说话人立绘路径（已解析，暂未渲染）
 var _current_avatar: String = ""
+## 检定结果卡（GameState.check_resolved）
+var _check_popup: Control
+## 结果卡显示期间锁住推进
+var _awaiting_check: bool = false
+## 关闭结果卡的那一帧挡住 ADVANCE，避免跳句
+var _skip_advance_frame: bool = false
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	add_to_group("dialogue_panel")
+	_check_popup = preload("res://Dode/CheckPopup.gd").new()
+	add_child(_check_popup)
+	_check_popup.dismissed.connect(func() -> void:
+		_awaiting_check = false
+		_skip_advance_frame = true)
+	GameState.check_resolved.connect(_on_check_resolved)
 	load_dialogue_file(dialogue_path)
 	if not auto_start_entry.is_empty() and not dialogues.is_empty():
 		start_dialogue(auto_start_entry)
@@ -112,16 +124,31 @@ func _reset_runtime() -> void:
 	_typing = false
 	_choice_just_selected = false
 	_dialogue_over = false
+	_awaiting_check = false
+	_skip_advance_frame = false
+	if _check_popup != null:
+		_check_popup.hide()
 	_clear_choices()
 	if has_node("EndingBanner"):
 		$EndingBanner.hide()
 
 func _process(_delta: float) -> void:
+	if _awaiting_check:
+		return
+	if _skip_advance_frame:
+		_skip_advance_frame = false
+		return
 	# 手柄选中选项的那一帧跳过推进，避免把新台词立刻跳过
 	if _choice_just_selected:
 		_choice_just_selected = false
 	elif _active and not _dialogue_over and InputManager.just_pressed(InputManager.ADVANCE):
 		_advance()
+
+func _on_check_resolved(result: Dictionary) -> void:
+	_awaiting_check = true
+	if _check_popup != null:
+		_check_popup.show_result(result)
+
 
 # 空格/回车/手柄 A 键：打字中跳过，无选项时推进（有选项时由选项按钮接管）
 func _advance() -> void:
