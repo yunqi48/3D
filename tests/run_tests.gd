@@ -7,6 +7,7 @@ const TESTS := [
 	"res://tests/test_json_io.gd",
 	"res://tests/test_characters.gd",
 	"res://tests/test_coc_data.gd",
+	"res://tests/test_coc_dice.gd",
 ]
 
 var _checks := 0
