@@ -43,3 +43,14 @@ func run(t) -> void:
 	t.expect(CoCRules.db_build(285)["db"], "+3D6", "285 → +3D6")
 	t.expect(CoCRules.db_build(285)["build"], 4, "285 → 体格 4")
 	t.expect(CoCRules.derived(c, 45)["MOV"], 7, "40-49 岁 MOV -1")
+
+	# 45 岁：STR/CON/DEX 合计 -5，APP -5，EDU 2 次增强
+	var aged: Dictionary = CoCRules.apply_age(c, 45, StubRng.new([10, 10]), {"STR": 3, "CON": 2, "DEX": 0})
+	t.expect(aged["characteristics"]["STR"], 57, "STR 减 3")
+	t.expect(aged["characteristics"]["CON"], 48, "CON 减 2")
+	t.expect(aged["characteristics"]["APP"], 45, "APP 减 5")
+	t.expect(aged["characteristics"]["EDU"], 70, "EDU 两次增强检定都没过")
+	# 15 岁：STR+SIZ 合计 -5，EDU -5
+	var teen: Dictionary = CoCRules.apply_age(c, 15, StubRng.new([20, 20]), {"STR": 5, "SIZ": 0})
+	t.expect(teen["characteristics"]["STR"], 55, "15 岁 STR -5")
+	t.expect(teen["characteristics"]["EDU"], 65, "15 岁 EDU -5")

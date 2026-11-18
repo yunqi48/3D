@@ -83,6 +83,43 @@ static func age_mov_penalty(age: int) -> int:
 	return 0
 
 
+## 年龄规则表。physical 是 STR/CON/DEX（15-19 为 STR/SIZ）合计要扣的点数。
+static func age_rule(age: int) -> Dictionary:
+	if age <= 19:
+		return {"physical": 5, "physical_keys": ["STR", "SIZ"], "edu": -5, "app": 0, "edu_checks": 0, "luck_twice": true}
+	if age <= 39:
+		return {"physical": 0, "physical_keys": ["STR", "CON", "DEX"], "edu": 0, "app": 0, "edu_checks": 1, "luck_twice": false}
+	if age <= 49:
+		return {"physical": 5, "physical_keys": ["STR", "CON", "DEX"], "edu": 0, "app": 5, "edu_checks": 2, "luck_twice": false}
+	if age <= 59:
+		return {"physical": 10, "physical_keys": ["STR", "CON", "DEX"], "edu": 0, "app": 10, "edu_checks": 3, "luck_twice": false}
+	if age <= 69:
+		return {"physical": 20, "physical_keys": ["STR", "CON", "DEX"], "edu": 0, "app": 15, "edu_checks": 4, "luck_twice": false}
+	if age <= 79:
+		return {"physical": 40, "physical_keys": ["STR", "CON", "DEX"], "edu": 0, "app": 20, "edu_checks": 4, "luck_twice": false}
+	return {"physical": 80, "physical_keys": ["STR", "CON", "DEX"], "edu": 0, "app": 25, "edu_checks": 4, "luck_twice": false}
+
+
+## dist: {属性名: 扣减点数}，合计必须等于 rule["physical"]。
+## EDU 增强检定：d100 > 当前 EDU 时 +1D10，上限 99。
+static func apply_age(c: Dictionary, age: int, rng, dist: Dictionary) -> Dictionary:
+	var out := c.duplicate(true)
+	var rule := age_rule(age)
+	var spent := 0
+	for k in dist:
+		var v := int(dist[k])
+		spent += v
+		out[k] = int(out.get(k, 0)) - v
+	if spent != int(rule["physical"]):
+		push_error("年龄调整分配不合法: %d != %d" % [spent, rule["physical"]])
+	out["APP"] = int(out.get("APP", 0)) - int(rule["app"])
+	out["EDU"] = int(out.get("EDU", 0)) + int(rule["edu"])
+	for i in int(rule["edu_checks"]):
+		if int(rng.randi_range(1, 100)) > int(out["EDU"]):
+			out["EDU"] = mini(99, int(out["EDU"]) + int(rng.randi_range(1, 10)))
+	return {"characteristics": out, "rule": rule}
+
+
 ## HP/MP/SAN 上限、MOV、DB/体格。年龄只影响 MOV（属性调整由 apply_age 负责）。
 static func derived(c: Dictionary, age: int) -> Dictionary:
 	var str_v := int(c.get("STR", 0))
