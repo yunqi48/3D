@@ -1,0 +1,57 @@
+extends RefCounted
+
+const DIRECTOR := preload("res://Sctipt/SceneDirector.gd")
+
+
+func run(t) -> void:
+	var packed = load("res://Scene/tutorial_home.tscn")
+	t.expect_true(packed != null, "教程场景可加载")
+	if packed == null:
+		return
+	var home = packed.instantiate()
+	home._ready()
+
+	t.expect_false(bool(GameState.vars.get("home_found_keys", false)), "初始没有车钥匙")
+	t.expect_false(bool(GameState.vars.get("home_heard_message", false)), "初始没有听留言")
+
+	# 未聆听时点答录机：图走默认描述，不设置 heard
+	home.call("_on_hotspot", "machine")
+	t.expect_false(bool(GameState.vars.get("home_heard_message", false)), "未聆听时不能听完留言")
+
+	# 未侦查时点外套：图不能拿到钥匙
+	home.call("_on_hotspot", "coat")
+	t.expect_false(bool(GameState.vars.get("home_found_keys", false)), "未侦查时不能拿钥匙")
+
+	# 主动检定成功解锁
+	home.call("_unlock_skill", "侦查")
+	t.expect_true(bool(home.get("_spot_unlocked")), "侦查解锁")
+	var hotspots: Dictionary = home.get("_hotspots")
+	var drawer: Button = hotspots["drawer"]
+	t.expect_true(drawer.visible, "抽屉出现")
+
+	home.call("_unlock_skill", "聆听")
+	t.expect_true(bool(home.get("_listen_unlocked")), "聆听解锁")
+
+	# 第一次点外套只设置 first_click，不拿钥匙
+	home.call("_on_hotspot", "coat")
+	t.expect_false(bool(GameState.vars.get("home_found_keys", false)), "第一次点外套只观察")
+
+	# 第二次点外套：图设置 home_found_keys
+	home.call("_on_hotspot", "coat")
+	t.expect_true(bool(GameState.vars.get("home_found_keys", false)), "第二次拿到钥匙")
+
+	# 聆听解锁后点答录机：图设置 home_heard_message
+	home.call("_on_hotspot", "machine")
+	t.expect_true(bool(GameState.vars.get("home_heard_message", false)), "听完留言")
+
+	home.free()
+
+	# 场景流切换进入时，取走 pending 入口并开始播放
+	var home2 = packed.instantiate()
+	DIRECTOR.pending_scene_id = "accidental_home"
+	DIRECTOR.pending_entry = "accidental_home.001"
+	home2._ready()
+	var panel = home2.get("_panel")
+	t.expect_true(panel != null and panel.visible, "切换进入后开始入口对话")
+	t.expect_true(bool(panel.get("_active")), "入口对话正在播放")
+	home2.free()

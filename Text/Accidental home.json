@@ -1,0 +1,57 @@
+[
+	{
+		"Scene": "accidental_home",
+		"DialogueName": "accidental_home.001",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2,
+			"avatar": ""
+		},
+		"content": "你知道阴天天最享受的事情是什么吗？",
+		"links": "accidental_home.002",
+		"_editor": {
+			"pos": [0, 0]
+		}
+	},
+	{
+		"Scene": "accidental_home",
+		"DialogueName": "accidental_home.002",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2,
+			"avatar": ""
+		},
+		"content": "当然是躲在屋子里~",
+		"links": "accidental_home.003",
+		"_editor": {
+			"pos": [400, 0]
+		}
+	},
+	{
+		"Scene": "accidental_home",
+		"DialogueName": "accidental_home.003",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2,
+			"avatar": ""
+		},
+		"content": "睡醒之后",
+		"links": "accidental_home.004",
+		"_editor": {
+			"pos": [800, 0]
+		}
+	},
+	{
+		"Scene": "accidental_home",
+		"DialogueName": "accidental_home.004",
+		"attributes": {
+			"name": "",
+			"pid": 1
+		},
+		"content": "喝一杯冰可乐啦~\n",
+		"links": null,
+		"_editor": {
+			"pos": [1200, 0]
+		}
+	}
+]

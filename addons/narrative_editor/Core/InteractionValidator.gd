@@ -1,0 +1,124 @@
+class_name NarrativeInteractionValidator
+extends RefCounted
+
+## 物品/交互数据的基础结构校验：节点 ID、节点类型、连线目标、事件节点、条件格式。
+## 不做运行时语义模拟，只保证图能稳定编辑和被解释器加载。
+
+const CONDITION_TYPES := ["flag", "num", "str", "unlocked", "skill", "stat"]
+const OPS := ["==", "!=", ">", "<", ">=", "<="]
+
+
+static func validate(data: Dictionary) -> Array:
+	var issues: Array = []
+	if data.is_empty():
+		_add(issues, "warning", "no_interaction_data", "", "没有交互数据")
+		return issues
+
+	var hotspots = data.get("hotspots", {})
+	if hotspots is Dictionary:
+		for hotspot_id in hotspots.keys():
+			var hotspot = hotspots[hotspot_id]
+			if not (hotspot is Dictionary):
+				continue
+			var target := "hotspot:" + str(hotspot_id)
+			if hotspot.has("graph"):
+				_validate_graph(hotspot.get("graph", {}), target, true, issues)
+			var states = hotspot.get("states", [])
+			if states is Array:
+				for i in states.size():
+					var row = states[i]
+					if row is Dictionary:
+						_validate_conditions(row.get("if", []), "%s/state%d" % [target, i + 1], issues)
+
+	var functions = data.get("functions", {})
+	if functions is Dictionary:
+		for function_id in functions.keys():
+			var function = functions[function_id]
+			if function is Dictionary and function.has("graph"):
+				_validate_graph(function.get("graph", {}), "function:" + str(function_id), false, issues)
+
+	var tables = data.get("state_tables", {})
+	if tables is Dictionary:
+		for table_id in tables.keys():
+			var rows = tables[table_id]
+			if not (rows is Array):
+				_add(issues, "error", "bad_state_table", "table:" + str(table_id), "状态表必须是数组")
+				continue
+			for i in rows.size():
+				var row = rows[i]
+				if row is Dictionary:
+					_validate_conditions(row.get("if", []), "table:%s/row%d" % [str(table_id), i + 1], issues)
+
+	return issues
+
+
+static func _validate_graph(graph, target: String, require_event: bool, issues: Array) -> void:
+	if not (graph is Dictionary):
+		_add(issues, "error", "bad_graph", target, "graph 必须是对象")
+		return
+	var nodes = graph.get("nodes", [])
+	if not (nodes is Array):
+		_add(issues, "error", "bad_graph_nodes", target, "nodes 必须是数组")
+		return
+	var ids: Dictionary = {}
+	var has_event := false
+	for node in nodes:
+		if not (node is Dictionary):
+			_add(issues, "error", "bad_node", target, "节点必须是对象")
+			continue
+		var node_id := str(node.get("id", ""))
+		var node_type := str(node.get("type", ""))
+		if node_id.is_empty():
+			_add(issues, "error", "empty_node_id", target, "节点缺少 id")
+		elif ids.has(node_id):
+			_add(issues, "error", "duplicate_node_id", target, "节点 id 重复: " + node_id)
+		else:
+			ids[node_id] = true
+		if node_type.is_empty():
+			_add(issues, "error", "empty_node_type", target + "/" + node_id, "节点缺少 type")
+		if node_type == "hotspot_event":
+			has_event = true
+		if node_type == "function_call" and str(node.get("function", "")).is_empty():
+			_add(issues, "warning", "function_call_no_target", target + "/" + node_id, "function_call 没有指定函数")
+
+	var edges = graph.get("edges", [])
+	if not (edges is Array):
+		_add(issues, "error", "bad_graph_edges", target, "edges 必须是数组")
+		return
+	for edge in edges:
+		if not (edge is Dictionary):
+			_add(issues, "error", "bad_edge", target, "连线必须是对象")
+			continue
+		var from_id := str(edge.get("from", ""))
+		var to_id := str(edge.get("to", ""))
+		if not ids.has(from_id):
+			_add(issues, "error", "dangling_edge_from", target, "连线起点不存在: " + from_id)
+		if not ids.has(to_id):
+			_add(issues, "error", "dangling_edge_to", target, "连线终点不存在: " + to_id)
+
+	if require_event and not has_event:
+		_add(issues, "warning", "no_event_node", target, "热点交互图没有 hotspot_event 节点")
+
+
+static func _validate_conditions(conds, target: String, issues: Array) -> void:
+	if not (conds is Array):
+		_add(issues, "error", "bad_condition", target, "条件必须是数组")
+		return
+	for cond in conds:
+		if not (cond is Array) or cond.size() < 4:
+			_add(issues, "error", "bad_condition", target, "条件格式非法: " + str(cond))
+			continue
+		if not CONDITION_TYPES.has(str(cond[0])):
+			_add(issues, "error", "bad_condition_type", target, "条件类型非法: " + str(cond[0]))
+		if not OPS.has(str(cond[2])):
+			_add(issues, "error", "bad_condition_op", target, "条件运算符非法: " + str(cond[2]))
+
+
+static func _add(issues: Array, level: String, code: String, target: String, message: String) -> void:
+	issues.append({
+		"level": level,
+		"code": code,
+		"domain": "interaction",
+		"target": target,
+		"message": message,
+	})

@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://bvgvswf7bv826" path="res://Scene/control.tscn" id="1_3amdw"]
 [ext_resource type="PackedScene" uid="uid://b1ui5menrwat5" path="res://Scene/mainpanle.tscn" id="1_ig7tw"]
-[ext_resource type="Script" path="res://Sctipt/Main.gd" id="2_main"]
+[ext_resource type="Script" uid="uid://dpunl0y8akcnf" path="res://Sctipt/Main.gd" id="2_main"]
 
 [sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_2wwxx"]
 
@@ -13,6 +13,7 @@ albedo_color = Color(0, 0, 0, 1)
 
 [node name="main" type="Node3D" unique_id=1162543842]
 script = ExtResource("2_main")
+use_scene_flow = true
 
 [node name="Control" parent="." unique_id=386784777 instance=ExtResource("1_3amdw")]
 visible = false

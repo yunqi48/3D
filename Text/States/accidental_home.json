@@ -1,0 +1,36 @@
+{
+	"version": 1,
+	"scene_id": "accidental_home",
+	"variables": [
+		{
+			"name": "coat_first_click",
+			"type": "flag",
+			"default": false,
+			"description": ""
+		},
+		{
+			"name": "home_found_keys",
+			"type": "flag",
+			"default": false,
+			"description": ""
+		},
+		{
+			"name": "home_heard_message",
+			"type": "flag",
+			"default": false,
+			"description": ""
+		},
+		{
+			"name": "home_investigated_listen",
+			"type": "flag",
+			"default": false,
+			"description": ""
+		},
+		{
+			"name": "home_investigated_spot",
+			"type": "flag",
+			"default": false,
+			"description": ""
+		}
+	]
+}

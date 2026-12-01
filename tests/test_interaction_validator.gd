@@ -1,0 +1,58 @@
+extends RefCounted
+
+## M5：物品/交互数据基础校验。
+
+const VALIDATOR := preload("res://addons/narrative_editor/Core/InteractionValidator.gd")
+
+
+func run(t) -> void:
+	var good := {
+		"hotspots": {
+			"coat": {
+				"graph": {
+					"nodes": [
+						{"id": "evt", "type": "hotspot_event"},
+						{"id": "end", "type": "end"},
+					],
+					"edges": [
+						{"from": "evt", "from_pin": "exec", "to": "end", "to_pin": "exec"},
+					],
+				},
+			},
+		},
+		"state_tables": {
+			"desc": [
+				{"if": [["flag", "x", "==", true]], "text": "A"},
+				{"default": "B"},
+			],
+		},
+	}
+	var good_issues: Array = VALIDATOR.validate(good)
+	t.expect(good_issues.size(), 0, "合法交互数据没有校验问题")
+
+	var bad := {
+		"hotspots": {
+			"coat": {
+				"graph": {
+					"nodes": [
+						{"id": "evt", "type": "hotspot_event"},
+						{"id": "evt", "type": ""},
+					],
+					"edges": [
+						{"from": "evt", "from_pin": "exec", "to": "missing", "to_pin": "exec"},
+					],
+				},
+			},
+			"empty": {"graph": {"nodes": [], "edges": []}},
+		},
+		"state_tables": {
+			"bad": [{"if": [["wat", "x", "??", 1]], "text": "A"}],
+		},
+	}
+	var issues: Array = VALIDATOR.validate(bad)
+	t.expect_has_issue(issues, "duplicate_node_id", "节点 ID 重复")
+	t.expect_has_issue(issues, "empty_node_type", "节点类型为空")
+	t.expect_has_issue(issues, "dangling_edge_to", "悬空连线")
+	t.expect_has_issue(issues, "no_event_node", "缺少事件节点")
+	t.expect_has_issue(issues, "bad_condition_type", "非法条件类型")
+	t.expect_has_issue(issues, "bad_condition_op", "非法条件运算符")

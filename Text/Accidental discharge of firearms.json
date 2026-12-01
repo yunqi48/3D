@@ -1,0 +1,39 @@
+[
+	{
+		"_comment": "《逆光的白羊-擦枪走火》雨夜开场（待续）。模组版权归原作者逆光の白羊所有；本文件仅用于本地非营利演绎。",
+		"Scene": "Accidental",
+		"DialogueName": "Accidental.001",
+		"attributes": {
+			"name": "叙述",
+			"pid": 2
+		},
+		"content": "1981年9月28日，闷热的夏夜。云层遮住月光，雨点砸在车窗上。你们正驾车行驶在一条望不到头的公路上。",
+		"links": "Accidental.002"
+	},
+	{
+		"Scene": "Accidental",
+		"DialogueName": "Accidental.002",
+		"attributes": {
+			"name": "叙述",
+			"pid": 2
+		},
+		"content": "广播只剩刺耳的杂音。远方一声炸雷，车底传来『嘭』的闷响——发动机熄火，车灯和广播同时暗了下去。你们的车抛锚了。",
+		"links": "Accidental.003"
+	},
+	{
+		"Scene": "Accidental",
+		"DialogueName": "Accidental.003",
+		"attributes": {
+			"name": "叙述",
+			"pid": 2
+		},
+		"content": "（待续）雨幕深处，公路边似乎有一点昏黄的灯光。你推开车门，暴雨扑面而来。",
+		"links": null,
+		"ending": {
+			"id": "accidental_tbc",
+			"title": "待续",
+			"subtitle": "雨夜才刚刚开始。",
+			"next_scene": "res://Scene/main.tscn"
+		}
+	}
+]

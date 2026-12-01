@@ -3,6 +3,8 @@ extends Control
 const TEXT_PATH := "res://Text/Text.json"
 const NODE_SCRIPT := preload("res://addons/dialogue_graph/dialogue_node.gd")
 const CoCData = preload("res://Sctipt/CoC/CoCData.gd")
+const SCENE_INTERACTION_PANEL := preload("res://addons/dialogue_graph/scene_interaction_panel.gd")
+const SHARED_CONDITION_EDITOR := preload("res://addons/narrative_editor/Shared/ConditionEditor.gd")
 const MINIMAP := true
 ## 撤销步数上限（需求是至少能撤销前 10 步；这里放宽到 50）
 const MAX_UNDO_STEPS := 50
@@ -21,6 +23,9 @@ var dirty := false
 var current_path := TEXT_PATH
 
 var undo_redo := UndoRedo.new()
+var _scene_editor
+var _undo_button: Button
+var _redo_button: Button
 var _saved_snapshot := ""
 var _edit_before := ""
 var _edit_in_progress := false
@@ -70,8 +75,10 @@ func _ready() -> void:
 	%AutoLayoutButton.pressed.connect(_on_auto_layout)
 	%CharactersButton.pressed.connect(_on_reload_characters)
 	%SearchEdit.text_submitted.connect(_on_search_submitted)
-	%UndoButton.pressed.connect(_on_undo)
-	%RedoButton.pressed.connect(_on_redo)
+	_undo_button = %UndoButton
+	_redo_button = %RedoButton
+	_undo_button.pressed.connect(_on_undo)
+	_redo_button.pressed.connect(_on_redo)
 
 	graph_edit.begin_node_move.connect(_begin_edit)
 	undo_redo.version_changed.connect(_refresh_undo_buttons)
@@ -86,7 +93,23 @@ func _ready() -> void:
 	add_child(_text_undo_timer)
 
 	_setup_dialogs()
+	_setup_scene_editor()
 	load_file(current_path)
+
+
+func _setup_scene_editor() -> void:
+	var tabs := TabContainer.new()
+	tabs.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(tabs)
+	var vbox := get_node_or_null("VBox")
+	if vbox != null:
+		remove_child(vbox)
+		tabs.add_child(vbox)
+		vbox.name = "对话图"
+	_scene_editor = SCENE_INTERACTION_PANEL.new()
+	_scene_editor.name = "场景交互"
+	tabs.add_child(_scene_editor)
+
 
 func _setup_dialogs() -> void:
 	_new_dialog = FileDialog.new()
@@ -333,10 +356,10 @@ func _on_redo() -> void:
 	_refresh_undo_buttons()
 
 func _refresh_undo_buttons() -> void:
-	if is_instance_valid(%UndoButton):
-		%UndoButton.disabled = not undo_redo.has_undo()
-	if is_instance_valid(%RedoButton):
-		%RedoButton.disabled = not undo_redo.has_redo()
+	if is_instance_valid(_undo_button):
+		_undo_button.disabled = not undo_redo.has_undo()
+	if is_instance_valid(_redo_button):
+		_redo_button.disabled = not undo_redo.has_redo()
 
 ## 全局 Ctrl+Z / Ctrl+Y（含 Ctrl+Shift+Z）：先于 TextEdit 的局部撤销执行，
 ## 保证撤销的是「对话词条编辑」而不是输入框内的字符。
@@ -856,30 +879,21 @@ func _ensure_conditions(c: Dictionary) -> Array:
 	return c["if"]
 
 func _build_condition_editor(c: Dictionary) -> void:
-	var conds: Array = []
-	if c.get("if") is Array:
-		conds = c["if"]
-
 	var header := Label.new()
 	header.text = "  条件（全部满足才显示）"
 	inspector.add_child(header)
 
-	if conds.is_empty():
-		var hint := Label.new()
-		hint.text = "  （无条件：总是显示）"
-		hint.add_theme_color_override("font_color", Color("9aa0a6"))
-		inspector.add_child(hint)
-	for cond_i in conds.size():
-		_build_condition_row(c, cond_i)
-
-	var add := Button.new()
-	add.text = "＋ 条件"
-	add.pressed.connect(func() -> void:
+	var editor = SHARED_CONDITION_EDITOR.new()
+	editor.setup(c.get("if", []), ["flag", "num", "str", "skill", "stat"])
+	editor.changed.connect(func(conds: Array) -> void:
 		_begin_edit()
-		_ensure_conditions(c).append(["flag", "new_flag", "==", true])
-		_rebuild_keep_selection()
-		_commit_edit("新增分支条件"))
-	inspector.add_child(add)
+		if conds.is_empty():
+			c.erase("if")
+		else:
+			c["if"] = conds.duplicate(true)
+		_mark_dirty()
+		_commit_edit("编辑分支条件"))
+	inspector.add_child(editor)
 
 func _build_condition_row(c: Dictionary, cond_i: int) -> void:
 	var conds: Array = c["if"]

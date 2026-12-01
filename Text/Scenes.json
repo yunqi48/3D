@@ -1,0 +1,78 @@
+{
+	"version": 1,
+	"start": {
+		"scene_id": "__start__",
+		"name": "开始",
+		"kind": "start",
+		"text": "",
+		"pos": [-280, 0]
+	},
+	"end": {
+		"scene_id": "__end__",
+		"name": "结束",
+		"kind": "end",
+		"text": "",
+		"pos": [760, 0]
+	},
+	"scenes": [
+		{
+			"scene_id": "Bunker",
+			"name": "Bunker",
+			"path": "",
+			"entry_dialogue_id": "Bunker.001",
+			"files": {
+				"dialogue": "res://Text/Text.json",
+				"interactions": "",
+				"states": "res://Text/States/Bunker.json"
+			},
+			"pos": [20, -200],
+			"notes": ""
+		},
+		{
+			"scene_id": "Accidental",
+			"name": "Accidental",
+			"path": "",
+			"entry_dialogue_id": "Accidental.001",
+			"files": {
+				"dialogue": "res://Text/Accidental discharge of firearms.json",
+				"interactions": "",
+				"states": "res://Text/States/Accidental.json"
+			},
+			"pos": [360, 0],
+			"notes": ""
+		},
+		{
+			"scene_id": "accidental_home",
+			"name": "accidental_home",
+			"path": "res://Scene/tutorial_home.tscn",
+			"entry_dialogue_id": "accidental_home.001",
+			"files": {
+				"dialogue": "res://Text/Accidental home.json",
+				"interactions": "res://Text/tutorial_home_interactions.json",
+				"states": "res://Text/States/accidental_home.json"
+			},
+			"pos": [20, 0],
+			"notes": ""
+		}
+	],
+	"transitions": [
+		{
+			"from": "accidental_home",
+			"to": "Accidental",
+			"label": "",
+			"if": []
+		},
+		{
+			"from": "Accidental",
+			"to": "__end__",
+			"label": "",
+			"if": []
+		},
+		{
+			"from": "__start__",
+			"to": "accidental_home",
+			"label": "",
+			"if": []
+		}
+	]
+}

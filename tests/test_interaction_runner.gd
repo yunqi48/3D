@@ -1,0 +1,151 @@
+extends RefCounted
+
+const Runner = preload("res://Sctipt/SceneInteraction/InteractionRunner.gd")
+
+func run(t) -> void:
+	var data := {
+		"state_tables": {
+			"greet": [{"default": "你好"}],
+			"coat": [
+				{"if": [["flag", "found_keys", "==", true]], "text": "口袋空了。"},
+				{"default": "口袋鼓着。"},
+			],
+		},
+		"functions": {
+			"describe": {
+				"inputs": [{"name": "table"}],
+				"outputs": [{"name": "text"}],
+				"graph": {
+					"nodes": [
+						{"id": "entry", "type": "function_entry"},
+						{"id": "state", "type": "get_state_text"},
+						{"id": "ret", "type": "function_return"},
+					],
+					"edges": [
+						{"from": "entry", "from_pin": "table", "to": "state", "to_pin": "table"},
+						{"from": "state", "from_pin": "text", "to": "ret", "to_pin": "text"},
+					],
+				},
+			},
+		},
+		"hotspots": {
+			"simple": {"graph": {
+				"nodes": [
+					{"id": "evt", "type": "hotspot_event"},
+					{"id": "show", "type": "show_text", "table": "greet"},
+					{"id": "end", "type": "end"},
+				],
+				"edges": [
+					{"from": "evt", "from_pin": "exec", "to": "show", "to_pin": "exec"},
+					{"from": "show", "from_pin": "exec", "to": "end", "to_pin": "exec"},
+				],
+			}},
+			"branch": {"graph": {
+				"nodes": [
+					{"id": "evt", "type": "hotspot_event"},
+					{"id": "br", "type": "branch", "condition": [["flag", "go", "==", true]]},
+					{"id": "a", "type": "show_text", "text": "A"},
+					{"id": "b", "type": "show_text", "text": "B"},
+				],
+				"edges": [
+					{"from": "evt", "from_pin": "exec", "to": "br", "to_pin": "exec"},
+					{"from": "br", "from_pin": "true", "to": "a", "to_pin": "exec"},
+					{"from": "br", "from_pin": "false", "to": "b", "to_pin": "exec"},
+				],
+			}},
+			"talk": {"graph": {
+				"nodes": [
+					{"id": "evt", "type": "hotspot_event"},
+					{"id": "talk", "type": "play_dialogue", "entry": "Home.001"},
+					{"id": "end", "type": "end"},
+				],
+				"edges": [
+					{"from": "evt", "from_pin": "exec", "to": "talk", "to_pin": "exec"},
+					{"from": "talk", "from_pin": "exec", "to": "end", "to_pin": "exec"},
+				],
+			}},
+			"check": {"graph": {
+				"nodes": [
+					{"id": "evt", "type": "hotspot_event"},
+					{"id": "chk", "type": "skill_check", "skill": "侦查", "difficulty": "regular"},
+					{"id": "ok", "type": "show_text", "text": "成功"},
+					{"id": "bad", "type": "show_text", "text": "失败"},
+				],
+				"edges": [
+					{"from": "evt", "from_pin": "exec", "to": "chk", "to_pin": "exec"},
+					{"from": "chk", "from_pin": "success", "to": "ok", "to_pin": "exec"},
+					{"from": "chk", "from_pin": "failure", "to": "bad", "to_pin": "exec"},
+				],
+			}},
+			"object": {
+				"mode": "object",
+				"description": "物件描述",
+				"content": "物件内容",
+				"states": [
+					{"if": [["flag", "go", "==", true]], "text": "对象文本", "actions": [
+						{"type": "play_dialogue", "entry": "Home.001"},
+						{"type": "set_flag", "kind": "flag", "name": "object_after", "op": "set", "value": true},
+					]},
+					{"default": true, "text": "默认文本"},
+				],
+			},
+			"func": {"graph": {
+				"nodes": [
+					{"id": "evt", "type": "hotspot_event"},
+					{"id": "lit", "type": "literal", "value": "coat"},
+					{"id": "call", "type": "function_call", "function": "describe"},
+					{"id": "show", "type": "show_text"},
+					{"id": "end", "type": "end"},
+				],
+				"edges": [
+					{"from": "evt", "from_pin": "exec", "to": "show", "to_pin": "exec"},
+					{"from": "lit", "from_pin": "value", "to": "call", "to_pin": "table"},
+					{"from": "call", "from_pin": "text", "to": "show", "to_pin": "text"},
+					{"from": "show", "from_pin": "exec", "to": "end", "to_pin": "exec"},
+				],
+			}},
+		},
+	}
+
+	var runner = Runner.new()
+	var texts: Array = []
+	var finished: Array = []
+	runner.show_text.connect(func(text: String) -> void: texts.append(text))
+	runner.finished.connect(func() -> void: finished.append(true))
+	runner.setup(data, {"vars": {}, "sheet": null, "unlocked": {}})
+
+	t.expect(runner.run("simple"), true, "simple 可执行")
+	t.expect(texts, ["你好"], "show_text 读状态表")
+	t.expect(finished.size(), 1, "simple 结束")
+
+	texts.clear()
+	finished.clear()
+	runner.context["vars"] = {"go": true}
+	runner.run("branch")
+	t.expect(texts, ["A"], "branch 走 true")
+
+	texts.clear()
+	finished.clear()
+	runner.play_dialogue.connect(func(_entry: String) -> void: runner.resume_dialogue())
+	runner.run("talk")
+	t.expect(finished.size(), 1, "对话后继续执行流")
+
+	texts.clear()
+	runner.skill_check.connect(func(_skill: String, _difficulty: String) -> void: runner.resume_check(true))
+	runner.run("check")
+	t.expect(texts, ["成功"], "检定成功走 success")
+
+	texts.clear()
+	runner.run("func")
+	t.expect(texts, ["口袋鼓着。"], "函数 + 数据引脚")
+
+	texts.clear()
+	finished.clear()
+	runner.context["vars"] = {"go": true}
+	runner.run("object")
+	t.expect(texts, ["对象文本"], "物件模式状态文本")
+	t.expect(finished.size(), 1, "物件动作完成后结束")
+	t.expect_true(bool(GameState.vars.get("object_after", false)), "物件动作设置状态")
+
+	if not runner.is_queued_for_deletion():
+		runner.free()

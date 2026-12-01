@@ -1,0 +1,42 @@
+{
+	"version": 1,
+	"scene_id": "Bunker",
+	"variables": [
+		{
+			"name": "accepted_chip",
+			"type": "flag",
+			"default": false,
+			"description": ""
+		},
+		{
+			"name": "found_hound_tracks",
+			"type": "flag",
+			"default": false,
+			"description": ""
+		},
+		{
+			"name": "has_chip",
+			"type": "flag",
+			"default": false,
+			"description": ""
+		},
+		{
+			"name": "heard_second_breath",
+			"type": "flag",
+			"default": false,
+			"description": ""
+		},
+		{
+			"name": "saw_linlan_wound",
+			"type": "flag",
+			"default": false,
+			"description": ""
+		},
+		{
+			"name": "trust",
+			"type": "num",
+			"default": 0,
+			"description": ""
+		}
+	]
+}
