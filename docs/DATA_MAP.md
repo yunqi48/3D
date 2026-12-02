@@ -355,10 +355,10 @@ main.tscn (use_scene_flow = true)
 - `Sctipt/Transition/TransitionController.gd`（autoload）
   - `reload(path)`：读取 `Text/Scenes.json`，建立 `scenes` / `transitions` 索引
   - `request(transition_id, panel)`：查转场 → 检查 `if` → 解析目标场景/入口 →
-    让对话面板加载目标文件并从入口开始
+	让对话面板加载目标文件并从入口开始
   - 第一版只执行 `target_type = chapter`；`scene` / `both` 返回 `unsupported_target_type`
   - 失败原因：`unknown_transition` / `condition_failed` / `target_scene_missing` /
-    `target_dialogue_missing` / `no_dialogue_panel` / `load_failed` / `busy`
+	`target_dialogue_missing` / `no_dialogue_panel` / `load_failed` / `busy`
   - 信号：`transition_started` / `transition_finished` / `transition_failed`
 - `Dode/mainpanle.gd`
   - 对话节点/选项的 `set` 效果也走 `GameState.apply_effects()`
