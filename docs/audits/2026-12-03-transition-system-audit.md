@@ -3,6 +3,7 @@
 > 日期：2026-12-03
 > 范围：`SceneDirector`、`tutorial_home`、`Main`、`InteractionRunner`、`mainpanle`、`Scenes.json`、门交互配置
 > 目标：为 P0 审查、P1 数据模型、P2 TransitionController 提供落地依据；对话编辑器作为第一优先配置入口。
+> 状态：P1 / P2 / P3 已实现（2026-12-03，见 `docs/plans/2026-12-03-transition-system.md`）；P4 门迁移仍待做。
 
 ---
 
@@ -271,13 +272,13 @@ func request(transition_id: String, source: Node = null) -> Dictionary
 
 - 当前链路、字段兼容、运行时接口、UI 入口已明确。
 
-### P1：转场数据模型
+### P1：转场数据模型（已实现）
 
 - 扩展 `Scenes.json` transitions（兼容旧字段）；
 - 增加 `transition_id` / `target_type` / `target_scene_path` / `entry_dialogue_id` / `transition_text`；
 - 更新 `SceneDatabase` / `SceneValidator` / 场景管理器测试。
 
-### P2：TransitionController（先只做 chapter）
+### P2：TransitionController（先只做 chapter）（已实现）
 
 - 读取 Scenes.json；
 - 检查 transition.if；
@@ -285,14 +286,14 @@ func request(transition_id: String, source: Node = null) -> Dictionary
 - 失败返回原因；
 - 单元测试。
 
-### P3：对话编辑器接入
+### P3：对话编辑器接入（已实现）
 
 - 节点 / 选项增加 `transition` 字段；
 - 对话编辑器增加转场下拉；
 - `mainpanle` 在节点播完/选项选择后调用 controller；
 - 测试：成功跳转、条件不满足、目标不存在、无转场配置。
 
-### P4：迁移门
+### P4：迁移门（仍待做）
 
 - `door` 的 `leave_scene` 改为 `change_transition` + `leave_home`；
 - `tutorial_home._leave_home` 改为监听 controller 信号；

@@ -34,7 +34,7 @@ Text/
 ## 2. `Text/Scenes.json` — 场景总索引
 
 **编辑**：剧情编辑器 → 场景管理器（`SceneDatabase` / `SceneEditor`）
-**读取**：`Sctipt/SceneDirector.gd`、`Sctipt/Main.gd`
+**读取**：`Sctipt/SceneDirector.gd`、`Sctipt/Main.gd`、`Sctipt/Transition/TransitionController.gd`
 **格式**：`start` / `end` / `scenes[]` / `transitions[]`
 
 当前场景：
@@ -57,6 +57,31 @@ __start__ → accidental_home → Accidental → __end__
 - `entry_dialogue_id` 是对话节点里的 `DialogueName`。
 - `files.dialogue / files.interactions / files.states` 决定这个场景的数据来源。
 - 场景级转场 `transitions[].if` 使用统一条件格式。
+- 转场可选字段（旧数据兼容，缺省时运行时按回退值处理）：
+
+| 字段 | 缺省 | 说明 |
+|---|---|---|
+| `transition_id` | `from + "->" + to` | 全局唯一 ID，供对话节点/选项引用 |
+| `target_type` | `chapter` | `chapter` / `scene` / `both`；第一版只执行 `chapter` |
+| `target_scene_path` | 空 | `scene` / `both` 必填（P5 才执行） |
+| `entry_dialogue_id` | 目标场景的入口 | 覆盖目标场景入口对话 |
+| `transition_text` | 空 | 过渡表现层文案（场景层使用） |
+
+示例（`accidental_home → Accidental`）：
+
+```json
+{
+  "transition_id": "leave_home",
+  "from": "accidental_home",
+  "to": "Accidental",
+  "label": "",
+  "target_type": "chapter",
+  "target_scene_path": "",
+  "entry_dialogue_id": "",
+  "transition_text": "你抓起钥匙，推开门。闷热的夜风扑面而来。",
+  "if": []
+}
+```
 
 ## 3. `Text/tutorial_home_interactions.json` — 物件/交互数据
 
@@ -175,7 +200,7 @@ __start__ → accidental_home → Accidental → __end__
 
 ## 5. 对话 JSON
 
-对话文件都是数组，每条包含 `Scene`、`DialogueName`、`content`、`links`、`choices`、`set`、`if`、`check`、`ending` 等字段。
+对话文件都是数组，每条包含 `Scene`、`DialogueName`、`content`、`links`、`choices`、`set`、`if`、`check`、`wait`、`transition`、`ending` 等字段。
 
 | 文件 | 条数 | 用途 | 读取者 |
 |---|---|---|---|
@@ -217,6 +242,34 @@ __start__ → accidental_home → Accidental → __end__
 
 编辑器入口：对话编辑器节点属性里的「— 等待状态 —」→「＋ 添加等待条件」。
 等待节点需要一个 `links` 作为恢复目标；建议同时写一句提示文本（例如“先去把可乐拿来”）。
+
+### 场景跳转（`transition`）
+
+对话节点和选项可以带一个可选的 `transition`，值是 `Text/Scenes.json` 的 `transition_id`
+（旧转场没有 ID 时用 `from->to` 回退）：
+
+```json
+{
+  "DialogueName": "accidental_home.006",
+  "content": "我记得我放在桌子上了",
+  "transition": "leave_home"
+}
+```
+
+```json
+{"text": "推门离开", "transition": "leave_home"}
+```
+
+运行时行为：
+
+- 节点：文本播放完、被动检定/等待条件处理完之后触发跳转；成功后不再显示选项、不再走 `links`；
+  失败（未知转场、条件不满足、目标缺失等）由 `push_warning` 记录，并继续原 `links` 推进，避免软锁。
+- 选项：先执行选项 `set`，再尝试跳转；成功后不再走选项 `links`；失败时继续 `check` / `links`。
+- 第一版只支持 `target_type = chapter`：`TransitionController` 解析目标场景的
+  `files.dialogue` + `entry_dialogue_id`（转场可覆盖入口），让当前对话面板直接加载并开始。
+
+编辑器入口：对话编辑器节点/选项属性里的「— 场景跳转 —」下拉。第一版只能选择
+`Scenes.json` 里已有的转场，新建/修改转场仍在场景管理器。
 
 ## 6. 角色 / 规则数据
 
@@ -299,11 +352,21 @@ main.tscn (use_scene_flow = true)
 - `Sctipt/SceneInteraction/InteractionRunner.gd`
   - 物件模式 `_run_next_action()`：执行 `set_flag` 等动作
   - 图模式 `_apply_effects()`：执行节点级 `set_flag`
+- `Sctipt/Transition/TransitionController.gd`（autoload）
+  - `reload(path)`：读取 `Text/Scenes.json`，建立 `scenes` / `transitions` 索引
+  - `request(transition_id, panel)`：查转场 → 检查 `if` → 解析目标场景/入口 →
+    让对话面板加载目标文件并从入口开始
+  - 第一版只执行 `target_type = chapter`；`scene` / `both` 返回 `unsupported_target_type`
+  - 失败原因：`unknown_transition` / `condition_failed` / `target_scene_missing` /
+    `target_dialogue_missing` / `no_dialogue_panel` / `load_failed` / `busy`
+  - 信号：`transition_started` / `transition_finished` / `transition_failed`
 - `Dode/mainpanle.gd`
   - 对话节点/选项的 `set` 效果也走 `GameState.apply_effects()`
   - 节点带 `wait` 且条件不满足时：暂停对话，发出 `dialogue_paused`；
 	监听 `GameState.state_changed`，条件满足后发出 `dialogue_wait_ready`；
 	玩家按继续键后才发出 `dialogue_resumed` 并前往 `links`
+  - 节点/选项带 `transition` 时调用 `TransitionController.request()`；
+	成功后不再走 `links`，失败则继续原推进逻辑并 `push_warning`
 - `Dode/tutorial_home.gd`
   - 第一版不监听 `state_changed`：点击物件时先显示当前状态文本，再执行动作；
 	下一次点击才显示新状态文本（例如书桌第一次显示“有可乐”，第二次显示“一张桌子”）
