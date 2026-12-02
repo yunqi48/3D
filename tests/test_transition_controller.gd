@@ -1,6 +1,7 @@
 extends RefCounted
 
 const TEMP_SCENES := "user://transition_test_scenes.json"
+const DIRECTOR := preload("res://Sctipt/SceneDirector.gd")
 
 
 class MockPanel extends Node:
@@ -50,6 +51,31 @@ func run(t) -> void:
 				"target_type": "chapter",
 				"if": [["flag", "no_way", "==", true]],
 			},
+			{
+				"transition_id": "go_scene",
+				"from": "A",
+				"to": "",
+				"target_type": "scene",
+				"target_scene_path": "res://Scene/main.tscn",
+				"if": [],
+			},
+			{
+				"transition_id": "go_both",
+				"from": "A",
+				"to": "B",
+				"target_type": "both",
+				"target_scene_path": "res://Scene/main.tscn",
+				"entry_dialogue_id": "B.custom",
+				"if": [],
+			},
+			{
+				"transition_id": "go_bad_scene",
+				"from": "A",
+				"to": "",
+				"target_type": "scene",
+				"target_scene_path": "res://Scene/not_found.tscn",
+				"if": [],
+			},
 		],
 	})
 	TransitionController.reload(TEMP_SCENES)
@@ -72,6 +98,41 @@ func run(t) -> void:
 	var missing: Dictionary = TransitionController.request("not_exists", mock)
 	t.expect(missing.get("error"), "unknown_transition", "未知转场")
 
+	# scene / both：切换 Godot 场景；both 额外写入跨场景 pending
+	var changed: Array = []
+	TransitionController.scene_changer = func(path: String) -> bool:
+		changed.append(path)
+		return true
+	DIRECTOR.pending_scene_id = ""
+	DIRECTOR.pending_entry = ""
+
+	var scene_result: Dictionary = TransitionController.request("go_scene", mock)
+	t.expect_true(bool(scene_result.get("ok", false)), "scene 类型跳转成功")
+	t.expect(changed, ["res://Scene/main.tscn"], "scene 类型切换 Godot 场景")
+	t.expect(mock.loaded_path, "res://Text/Accidental home.json", "scene 类型不加载对话")
+
+	changed.clear()
+	var both_result: Dictionary = TransitionController.request("go_both", mock)
+	t.expect_true(bool(both_result.get("ok", false)), "both 类型跳转成功")
+	var pending: Dictionary = DIRECTOR.consume_pending()
+	t.expect(pending.get("scene_id"), "B", "both 写入 pending 场景")
+	t.expect(pending.get("entry"), "B.custom", "both 写入 pending 入口")
+
+	var bad_scene: Dictionary = TransitionController.request("go_bad_scene", mock)
+	t.expect(bad_scene.get("error"), "target_scene_file_missing", "场景文件不存在")
+
+	# NPC 组件也能触发转场
+	var npc = load("res://Sctipt/NPCInteract.gd").new()
+	var npc_panel := MockPanel.new()
+	npc_panel.name = "Panel"
+	npc.add_child(npc_panel)
+	npc.panel_path = NodePath("Panel")
+	npc.transition_id = "go_b"
+	t.expect_true(npc.interact(), "NPC 转场执行")
+	t.expect(npc_panel.loaded_path, "res://Text/Accidental home.json", "NPC 转场加载目标")
+	npc.free()
+
+	TransitionController.scene_changer = Callable()
 	GameState.vars.erase("no_way")
 	mock.free()
 	TransitionController.reload("res://Text/Scenes.json")

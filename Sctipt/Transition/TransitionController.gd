@@ -14,6 +14,8 @@ const DEFAULT_SCENES := "res://Text/Scenes.json"
 var data: Dictionary = {}
 var scenes: Dictionary = {}
 var transitions: Dictionary = {}
+## 测试可替换场景切换实现；为空时走 get_tree().change_scene_to_file。
+var scene_changer: Callable = Callable()
 var _transitioning := false
 
 
@@ -66,7 +68,7 @@ func get_transition(id: String) -> Dictionary:
 	return transitions.get(id, {})
 
 
-## 返回 {ok, transition_id, scene_id, error}
+## 返回 {ok, transition_id, scene_id, changed_scene?, error}
 func request(id: String, panel = null) -> Dictionary:
 	if data.is_empty():
 		reload()
@@ -78,35 +80,74 @@ func request(id: String, panel = null) -> Dictionary:
 	var conds = tr.get("if", [])
 	if conds is Array and not GameState.evaluate_conditions(conds):
 		return _fail(id, "condition_failed")
-	if str(tr.get("target_type", "chapter")) != "chapter":
+	var target_type := str(tr.get("target_type", "chapter"))
+	if not ["chapter", "scene", "both"].has(target_type):
 		return _fail(id, "unsupported_target_type")
 
 	var to_id := str(tr.get("to", "")).strip_edges()
-	var scene: Dictionary = scenes.get(to_id, {})
-	if scene.is_empty():
-		return _fail(id, "target_scene_missing")
+	var scene: Dictionary = scenes.get(to_id, {}) if not to_id.is_empty() else {}
 	var files = scene.get("files", {})
-	var dialogue_path := str(files.get("dialogue", "")).strip_edges() if files is Dictionary else ""
+	var states_path := str(files.get("states", "")).strip_edges() if files is Dictionary else ""
 	var entry := str(tr.get("entry_dialogue_id", "")).strip_edges()
 	if entry.is_empty():
 		entry = str(scene.get("entry_dialogue_id", "")).strip_edges()
-	if dialogue_path.is_empty() or entry.is_empty():
-		return _fail(id, "target_dialogue_missing")
+	if target_type in ["chapter", "both"]:
+		if scene.is_empty():
+			return _fail(id, "target_scene_missing")
+		if entry.is_empty():
+			return _fail(id, "target_dialogue_missing")
 
-	var target_panel = panel if panel != null else _active_panel()
-	if target_panel == null or not target_panel.has_method("load_dialogue_file") or not target_panel.has_method("start_dialogue"):
-		return _fail(id, "no_dialogue_panel")
+	var target_scene_path := str(tr.get("target_scene_path", "")).strip_edges()
+	if target_type in ["scene", "both"]:
+		if target_scene_path.is_empty():
+			return _fail(id, "missing_target_scene")
+		if not ResourceLoader.exists(target_scene_path):
+			return _fail(id, "target_scene_file_missing")
 
+	if target_type == "chapter":
+		var dialogue_path := str(files.get("dialogue", "")).strip_edges() if files is Dictionary else ""
+		if dialogue_path.is_empty():
+			return _fail(id, "target_dialogue_missing")
+		var target_panel = panel if panel != null else _active_panel()
+		if target_panel == null or not target_panel.has_method("load_dialogue_file") or not target_panel.has_method("start_dialogue"):
+			return _fail(id, "no_dialogue_panel")
+
+		_transitioning = true
+		transition_started.emit(id)
+		GameState.apply_state_defaults(to_id, states_path)
+		var loaded := bool(target_panel.load_dialogue_file(dialogue_path))
+		var started := loaded and bool(target_panel.start_dialogue(entry))
+		_transitioning = false
+		if not started:
+			return _fail(id, "load_failed")
+		transition_finished.emit(id)
+		return {"ok": true, "transition_id": id, "scene_id": to_id}
+
+	# scene / both：写入跨场景 pending 后切换 Godot 场景。
+	if target_type == "both":
+		NarrativeSceneDirector.pending_scene_id = to_id
+		NarrativeSceneDirector.pending_entry = entry
 	_transitioning = true
 	transition_started.emit(id)
-	GameState.apply_state_defaults(to_id, str(files.get("states", "")) if files is Dictionary else "")
-	var loaded := bool(target_panel.load_dialogue_file(dialogue_path))
-	var started := loaded and bool(target_panel.start_dialogue(entry))
+	if not to_id.is_empty():
+		GameState.apply_state_defaults(to_id, states_path)
+	var changed := _change_scene(target_scene_path)
 	_transitioning = false
-	if not started:
-		return _fail(id, "load_failed")
+	if not changed:
+		if target_type == "both":
+			NarrativeSceneDirector.consume_pending()
+		return _fail(id, "scene_change_failed")
 	transition_finished.emit(id)
-	return {"ok": true, "transition_id": id, "scene_id": to_id}
+	return {"ok": true, "transition_id": id, "scene_id": to_id, "changed_scene": true}
+
+
+func _change_scene(path: String) -> bool:
+	if scene_changer.is_valid():
+		return bool(scene_changer.call(path))
+	var tree := get_tree()
+	if tree == null:
+		return false
+	return tree.change_scene_to_file(path) == OK
 
 
 func _active_panel():

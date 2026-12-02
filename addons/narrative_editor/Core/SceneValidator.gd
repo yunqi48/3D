@@ -70,9 +70,14 @@ static func validate(db) -> Array:
 			continue
 		var from_id := str(item.get("from", ""))
 		var to_id := str(item.get("to", ""))
+		var target_type := str(item.get("target_type", "chapter"))
 		if not db.has_graph_node(from_id):
 			_add(issues, "error", "transition_from_missing", from_id, "转场起点不存在: " + from_id)
-		if not db.has_graph_node(to_id):
+		# chapter / both 必须有可解析的剧情目标；scene 只切 Godot 场景，to 可留空。
+		if target_type == "scene":
+			if not to_id.is_empty() and not db.has_graph_node(to_id):
+				_add(issues, "error", "transition_to_missing", to_id, "转场目标不存在: " + to_id)
+		elif not db.has_graph_node(to_id):
 			_add(issues, "error", "transition_to_missing", to_id, "转场目标不存在: " + to_id)
 		if from_id == "__end__":
 			_add(issues, "error", "end_has_exit", from_id, "结束节点不能有出口转场")
@@ -80,14 +85,17 @@ static func validate(db) -> Array:
 			_add(issues, "error", "start_has_entrance", to_id, "开始节点不能有入口转场")
 		if from_id == to_id and not from_id.is_empty():
 			_add(issues, "warning", "self_transition", from_id, "转场指向自己: " + from_id)
-		var target_type := str(item.get("target_type", "chapter"))
 		if not ["chapter", "scene", "both"].has(target_type):
 			_add(issues, "error", "bad_target_type", from_id,
 				"转场 %s 的 target_type 非法: %s" % [from_id, target_type])
 		var target_scene := str(item.get("target_scene_path", "")).strip_edges()
-		if target_type in ["scene", "both"] and target_scene.is_empty():
-			_add(issues, "error", "missing_target_scene", from_id,
-				"转场 %s 需要 target_scene_path" % from_id)
+		if target_type in ["scene", "both"]:
+			if target_scene.is_empty():
+				_add(issues, "error", "missing_target_scene", from_id,
+					"转场 %s 需要 target_scene_path" % from_id)
+			elif not ResourceLoader.exists(target_scene):
+				_add(issues, "error", "target_scene_file_missing", from_id,
+					"转场 %s 的 Godot 场景不存在: %s" % [from_id, target_scene])
 		var tid := str(item.get("transition_id", "")).strip_edges()
 		if not tid.is_empty() and _transition_id_duplicated(db, tid):
 			_add(issues, "error", "duplicate_transition_id", from_id,

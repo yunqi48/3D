@@ -47,6 +47,25 @@ func run(t) -> void:
 	issues = VALIDATOR.validate(bad)
 	t.expect_true(_has_code(issues, "missing_target_scene"), "scene 缺少路径")
 
+	# scene 类型：to 可留空，但 Godot 场景文件必须存在
+	var scene_db = DB.empty()
+	scene_db.add_scene("A", "A", "res://Text/Text.json", "Bunker.001")
+	scene_db.transitions.append({
+		"transition_id": "go_scene", "from": "A", "to": "",
+		"target_type": "scene", "target_scene_path": "res://Scene/main.tscn", "if": [],
+	})
+	var scene_issues: Array = VALIDATOR.validate(scene_db)
+	t.expect_false(_has_code(scene_issues, "transition_to_missing"), "scene 类型不要求 to")
+	t.expect_false(_has_code(scene_issues, "target_scene_file_missing"), "scene 文件存在")
+	scene_db.transitions[0]["target_scene_path"] = "res://Scene/missing_scene.tscn"
+	t.expect_true(_has_code(VALIDATOR.validate(scene_db), "target_scene_file_missing"), "scene 文件不存在")
+
+	# chapter 必须有 to
+	scene_db.transitions[0]["target_type"] = "chapter"
+	scene_db.transitions[0]["target_scene_path"] = ""
+	scene_db.transitions[0]["to"] = ""
+	t.expect_true(_has_code(VALIDATOR.validate(scene_db), "transition_to_missing"), "chapter 缺少 to")
+
 
 func _has_code(issues: Array, code: String) -> bool:
 	for issue in issues:
