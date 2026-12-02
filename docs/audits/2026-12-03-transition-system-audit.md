@@ -3,7 +3,7 @@
 > 日期：2026-12-03
 > 范围：`SceneDirector`、`tutorial_home`、`Main`、`InteractionRunner`、`mainpanle`、`Scenes.json`、门交互配置
 > 目标：为 P0 审查、P1 数据模型、P2 TransitionController 提供落地依据；对话编辑器作为第一优先配置入口。
-> 状态：P1 / P2 / P3 / P4 已实现（2026-12-03，见 `docs/plans/2026-12-03-transition-system.md`）；P5-P7 仍待做。
+> 状态：P1-P6 已实现（2026-12-03，见 `docs/plans/2026-12-03-transition-system.md`）；P7 完整兼容性测试/文档仍待做。
 
 ---
 
@@ -301,17 +301,26 @@ func request(transition_id: String, source: Node = null) -> Dictionary
 - 旧 `leave_scene` 仍兼容，场景脚本会把它视为 `leave_home`；
 - 已验证门流程：`leave_home` 加载 `Accidental discharge of firearms.json` 并从 `Accidental.001` 开始。
 
-### P5：scene / both
+### P5：scene / both（已实现）
 
-- Godot 场景路径校验与切换；
-- pending 剧情数据；
-- 教程/主场景重入测试。
+- `TransitionController.request()` 支持 `chapter / scene / both`：
+  `scene` 直接 `change_scene_to_file(target_scene_path)`；`both` 先写
+  `NarrativeSceneDirector.pending_scene_id / pending_entry` 再切场景；
+- `SceneValidator` 对 `scene / both` 校验 `target_scene_path` 必填且文件存在，
+  `chapter / both` 要求 `to` 可解析；`scene` 允许 `to` 为空；
+- 失败原因新增 `missing_target_scene` / `target_scene_file_missing` / `scene_change_failed`；
+- 测试用可注入的 `scene_changer` 验证切换路径和 pending，教程场景继续用
+  `consume_pending()` 接收入口（重入链路已有测试覆盖）。
 
-### P6：物品编辑器和其他触发
+### P6：物品编辑器和其他触发（已实现）
 
-- `change_transition` Action UI；
-- NPC / 区域触发器；
-- 对话结束自动跳转。
+- 物品页：状态动作增加 `change_transition` 的结构化转场下拉与「＋ 追加场景切换动作」；
+  交互图 `change_transition` 节点 Inspector 也改为转场下拉；`InteractionValidator` 校验缺失 ID；
+- NPC：`NPCInteract.transition_id` 非空时 `interact()` 直接执行转场；
+- 区域触发：新增 `Sctipt/Transition/TransitionTrigger.gd`（Area3D），
+  支持 `one_shot` 与对话中忽略；
+- 对话结束自动跳转：结局 `ending.transition` 在横幅出现后调用 controller，
+  成功后隐藏横幅进入下一章节。
 
 ---
 

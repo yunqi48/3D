@@ -62,8 +62,8 @@ __start__ → accidental_home → Accidental → __end__
 | 字段 | 缺省 | 说明 |
 |---|---|---|
 | `transition_id` | `from + "->" + to` | 全局唯一 ID，供对话节点/选项引用 |
-| `target_type` | `chapter` | `chapter` / `scene` / `both`；第一版只执行 `chapter` |
-| `target_scene_path` | 空 | `scene` / `both` 必填（P5 才执行） |
+| `target_type` | `chapter` | `chapter` 加载剧情；`scene` 切 Godot 场景；`both` 写 pending 后切场景 |
+| `target_scene_path` | 空 | `scene` / `both` 必填，且必须是存在的 Godot 场景 |
 | `entry_dialogue_id` | 目标场景的入口 | 覆盖目标场景入口对话 |
 | `transition_text` | 空 | 过渡表现层文案（场景层使用） |
 
@@ -269,8 +269,14 @@ __start__ → accidental_home → Accidental → __end__
 - 节点：文本播放完、被动检定/等待条件处理完之后触发跳转；成功后不再显示选项、不再走 `links`；
   失败（未知转场、条件不满足、目标缺失等）由 `push_warning` 记录，并继续原 `links` 推进，避免软锁。
 - 选项：先执行选项 `set`，再尝试跳转；成功后不再走选项 `links`；失败时继续 `check` / `links`。
-- 第一版只支持 `target_type = chapter`：`TransitionController` 解析目标场景的
-  `files.dialogue` + `entry_dialogue_id`（转场可覆盖入口），让当前对话面板直接加载并开始。
+- `target_type = chapter`：`TransitionController` 解析目标场景的 `files.dialogue` +
+  `entry_dialogue_id`（转场可覆盖入口），让当前对话面板直接加载并开始。
+- `target_type = scene`：只调用 `change_scene_to_file(target_scene_path)`，不加载对话。
+- `target_type = both`：先把 `scene_id + entry_dialogue_id` 写入
+  `NarrativeSceneDirector.pending_*`，再切换 Godot 场景；新场景 `_ready()` 用
+  `consume_pending()` 取走入口。
+- 结局节点可以在 `ending` 里写 `transition`：结局横幅出现后自动进入目标章节；
+  失败时保留结局横幅并 `push_warning`。
 
 编辑器入口：对话编辑器节点/选项属性里的「— 场景跳转 —」下拉。第一版只能选择
 `Scenes.json` 里已有的转场，新建/修改转场仍在场景管理器。
@@ -359,12 +365,17 @@ main.tscn (use_scene_flow = true)
   - `change_transition` 动作/节点：发出 `change_transition(transition_id)` 并结束，由场景脚本转交 `TransitionController`
 - `Sctipt/Transition/TransitionController.gd`（autoload）
   - `reload(path)`：读取 `Text/Scenes.json`，建立 `scenes` / `transitions` 索引
-  - `request(transition_id, panel)`：查转场 → 检查 `if` → 解析目标场景/入口 →
-	让对话面板加载目标文件并从入口开始
-  - 第一版只执行 `target_type = chapter`；`scene` / `both` 返回 `unsupported_target_type`
-  - 失败原因：`unknown_transition` / `condition_failed` / `target_scene_missing` /
-	`target_dialogue_missing` / `no_dialogue_panel` / `load_failed` / `busy`
+  - `request(transition_id, panel)`：查转场 → 检查 `if` → 按 `target_type` 分发：
+	`chapter` 加载对话；`scene` 切 Godot 场景；`both` 写 `NarrativeSceneDirector.pending_*` 后切场景
+  - `scene_changer`：可替换的场景切换实现（测试注入；为空走 `change_scene_to_file`）
+  - 失败原因：`unknown_transition` / `condition_failed` / `unsupported_target_type` /
+	`target_scene_missing` / `target_dialogue_missing` / `missing_target_scene` /
+	`target_scene_file_missing` / `no_dialogue_panel` / `load_failed` / `scene_change_failed` / `busy`
   - 信号：`transition_started` / `transition_finished` / `transition_failed`
+- `Sctipt/NPCInteract.gd`
+  - `transition_id` 非空时 `interact()` 直接执行转场；否则仍按 `first_entry` / `repeat_entry` 播对话
+- `Sctipt/Transition/TransitionTrigger.gd`（Area3D）
+  - `body_entered` 或手动 `trigger()` 时执行 `transition_id`；`one_shot`、对话中忽略
 - `Dode/mainpanle.gd`
   - 对话节点/选项的 `set` 效果也走 `GameState.apply_effects()`
   - 节点带 `wait` 且条件不满足时：暂停对话，发出 `dialogue_paused`；
@@ -372,6 +383,7 @@ main.tscn (use_scene_flow = true)
 	玩家按继续键后才发出 `dialogue_resumed` 并前往 `links`
   - 节点/选项带 `transition` 时调用 `TransitionController.request()`；
 	成功后不再走 `links`，失败则继续原推进逻辑并 `push_warning`
+  - 结局 `ending.transition`：结局横幅出现后调用 controller，成功后隐藏横幅并进入下一章节
 - `Dode/tutorial_home.gd`
   - 第一版不监听 `state_changed`：点击物件时先显示当前状态文本，再执行动作；
 	下一次点击才显示新状态文本（例如书桌第一次显示“有可乐”，第二次显示“一张桌子”）
@@ -386,10 +398,13 @@ main.tscn (use_scene_flow = true)
   - `_build_set_flag_editors()` / `_build_set_flag_editor()`：结构化状态修改动作
   - 字段：类型（flag/num/str）、变量名、操作（set/add/toggle）、值
   - `set_state_variables()`：由工作区注入状态页的变量列表，变量名改为下拉选择
+  - `_build_change_transition_editors()` / `_build_change_transition_editor()`：场景切换动作的转场下拉
+  - 交互图 `change_transition` 节点：Inspector 里选择转场，不用手写 `transition_id`
 - 状态页：`addons/narrative_editor/SceneWorkspace/StateEditor/StateEditor.gd`
   - 变量定义、默认值、作用域、引用扫描；`variable_options()` 供其他编辑器读取
 - 动作元数据：`addons/narrative_editor/Core/ActionRegistry.gd`
-  - 第一版 `set_flag` 的类型/操作/默认值与参数校验
+  - `set_flag` 的类型/操作/默认值与参数校验
+  - `change_transition` 校验 `transition_id` 非空
 - 变量下拉：`addons/narrative_editor/Shared/StateSelector.gd`
   - 物品/对话编辑器共用的变量选择控件
 - 校验：`addons/narrative_editor/Core/InteractionValidator.gd`
