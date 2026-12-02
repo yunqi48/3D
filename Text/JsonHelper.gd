@@ -47,6 +47,7 @@ static func parse_dialogue(json_array: Array) -> Array:
 			"set": raw.get("set", []),
 			"if": raw.get("if", []),
 			"check": raw.get("check", {}),
+			"wait": raw.get("wait", {}),
 			"ending": raw.get("ending", {}),
 			"avatar": attrs.get("avatar", "")
 		})

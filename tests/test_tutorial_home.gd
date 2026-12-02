@@ -46,13 +46,15 @@ func run(t) -> void:
 	home.call("_on_hotspot", "machine")
 	t.expect_true(bool(GameState.vars.get("home_heard_message", false)), "听完留言")
 
-	# 点击书桌：先显示“有可乐”，动作设置 cola_taken=true 后同一帧刷新为“一张桌子”
+	# 点击书桌：第一次显示“有可乐”并设置 cola_taken=true，第二次显示“一张桌子”
 	GameState.vars["cola_taken"] = false
-	home.call("_on_hotspot", "desk")
-	t.expect_true(bool(GameState.vars.get("cola_taken", false)), "书桌点击设置 cola_taken")
 	var panel_node = home.get_node("DialoguePanel")
 	var speak: RichTextLabel = panel_node.get_node("DialogueBox/Margin/VBox/Line/SpeakText")
-	t.expect(speak.text, "一张桌子", "动作执行后描述立即刷新")
+	home.call("_on_hotspot", "desk")
+	t.expect_true(bool(GameState.vars.get("cola_taken", false)), "书桌点击设置 cola_taken")
+	t.expect(speak.text, "一张桌子，上面有你昨天买的可乐", "第一次点击显示有可乐")
+	home.call("_on_hotspot", "desk")
+	t.expect(speak.text, "一张桌子", "第二次点击显示拿走后的文本")
 
 	home.free()
 

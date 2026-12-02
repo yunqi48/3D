@@ -9,7 +9,6 @@ const RunnerScript = preload("res://Sctipt/SceneInteraction/InteractionRunner.gd
 const HOTSPOT_SCRIPT := preload("res://Dode/tutorial_hotspot.gd")
 const SKILL_SCRIPT := preload("res://Dode/tutorial_skill_button.gd")
 const DIRECTOR := preload("res://Sctipt/SceneDirector.gd")
-const STATE_TABLE := preload("res://Sctipt/SceneInteraction/StateTable.gd")
 const SCENE_ID := "accidental_home"
 
 const BASE_SKILLS := {"侦查": 25, "聆听": 20}
@@ -47,6 +46,7 @@ var _active_label := ""
 var _pending_skill := ""
 var _pending_success := false
 var _pending_graph_check := false
+var _pending_check_runner = null
 var _last_found_keys := false
 var _last_heard_message := false
 var _after_dialogue: Callable
@@ -61,8 +61,10 @@ func _ready() -> void:
 		return
 	_connect_hotspots()
 	_connect_skill_buttons()
-	GameState.state_changed.connect(_on_state_changed)
 	_panel.dialogue_finished.connect(_on_dialogue_finished)
+	_panel.dialogue_paused.connect(_on_dialogue_paused)
+	_panel.dialogue_wait_ready.connect(_on_dialogue_wait_ready)
+	_panel.dialogue_resumed.connect(_on_dialogue_resumed)
 	_result_popup.dismissed.connect(_on_result_dismissed)
 	_tip_timer.timeout.connect(_on_tip_timeout)
 	# 用 Text/States 里的默认值补齐剧情变量，否则 “flag == false” 这类条件永远不成立。
@@ -70,14 +72,6 @@ func _ready() -> void:
 	if not _load_interactions():
 		return
 	_apply_interactions()
-	_runner = RunnerScript.new()
-	add_child(_runner)
-	_runner.show_text.connect(_on_runner_text)
-	_runner.play_dialogue.connect(_on_runner_dialogue)
-	_runner.skill_check.connect(_on_runner_check)
-	_runner.unlock_hotspot.connect(_unlock_hotspot)
-	_runner.leave_scene.connect(_on_runner_leave)
-	_runner.finished.connect(_on_runner_finished)
 	_show_default()
 	_tip(_tip_cfg("initial"))
 
@@ -309,7 +303,10 @@ func _on_result_dismissed() -> void:
 	_pending_success = false
 	if _pending_graph_check:
 		_pending_graph_check = false
-		_runner.resume_check(success)
+		var runner = _pending_check_runner
+		_pending_check_runner = null
+		if runner != null:
+			runner.resume_check(success)
 		return
 	var skill_name := _pending_skill
 	_pending_skill = ""
@@ -366,6 +363,20 @@ func _is_skill_unlocked(skill_name: String) -> bool:
 
 # ---------- 热点 → 交互图 ----------
 
+## 每次点击热点创建一个独立 runner：对话暂停时旧 runner 可以继续等待，
+## 同时允许玩家用新 runner 与场景互动。
+func _make_runner():
+	var runner = RunnerScript.new()
+	add_child(runner)
+	runner.show_text.connect(_on_runner_text)
+	runner.play_dialogue.connect(_on_runner_dialogue.bind(runner))
+	runner.skill_check.connect(_on_runner_check.bind(runner))
+	runner.unlock_hotspot.connect(_unlock_hotspot)
+	runner.leave_scene.connect(_on_runner_leave)
+	runner.finished.connect(_on_runner_finished.bind(runner))
+	return runner
+
+
 func _on_hotspot(id: String) -> void:
 	if _locked or _transitioning:
 		return
@@ -384,56 +395,36 @@ func _on_hotspot(id: String) -> void:
 	_last_heard_message = bool(GameState.vars.get("home_heard_message", false))
 	_locked = true
 	_graph_running = true
+	var runner = _make_runner()
+	_runner = runner
 	var sheet = CharacterDB.active_sheet()
-	_runner.setup(_data, {
+	runner.setup(_data, {
 		"vars": GameState.vars,
 		"sheet": sheet,
 		"unlocked": {"spot": _spot_unlocked, "listen": _listen_unlocked},
 	})
-	if not _runner.run(id):
+	if not runner.run(id):
+		if runner == _runner:
+			_runner = null
 		_graph_running = false
-		_locked = false
+		if _panel == null or (not _panel.is_active() and not _panel.is_waiting()):
+			_locked = false
+		runner.queue_free()
 
 
 func _on_runner_text(text: String) -> void:
 	_show_observation(_active_label, text)
 
 
-## 动作执行修改状态后，立即按新状态刷新当前物件描述。
-func _on_state_changed(_var_name: String, _old_value, _new_value) -> void:
-	if _panel == null or _panel.is_active():
-		return
-	if _active_hotspot.is_empty():
-		return
-	_refresh_active_description()
+func _on_runner_dialogue(entry: String, runner) -> void:
+	_play_dialogue(entry, func() -> void: runner.resume_dialogue())
 
 
-func _refresh_active_description() -> void:
-	var hotspot := _hs(_active_hotspot)
-	var states = hotspot.get("states", [])
-	if not (states is Array) or states.is_empty():
-		return
-	var row: Dictionary = STATE_TABLE.find_row(states, {
-		"vars": GameState.vars,
-		"sheet": CharacterDB.active_sheet(),
-		"unlocked": {"spot": _spot_unlocked, "listen": _listen_unlocked},
-	})
-	var text := str(row.get("text", ""))
-	if text.is_empty():
-		text = str(hotspot.get("content", hotspot.get("description", "")))
-	if text.is_empty():
-		return
-	_show_observation(_active_label, text)
-
-
-func _on_runner_dialogue(entry: String) -> void:
-	_play_dialogue(entry, func() -> void: _runner.resume_dialogue())
-
-
-func _on_runner_check(skill_name: String, difficulty: String) -> void:
+func _on_runner_check(skill_name: String, difficulty: String, runner) -> void:
 	_locked = true
 	_pending_graph_check = true
 	_pending_skill = ""
+	_pending_check_runner = runner
 	_roll_and_show(skill_name, difficulty)
 
 
@@ -452,18 +443,23 @@ func _on_runner_leave() -> void:
 	_leave_home()
 
 
-func _on_runner_finished() -> void:
-	_graph_running = false
-	if _transitioning:
+func _on_runner_finished(runner) -> void:
+	if runner != _runner:
+		runner.queue_free()
 		return
-	_locked = false
-	var found := bool(GameState.vars.get("home_found_keys", false))
-	var heard := bool(GameState.vars.get("home_heard_message", false))
-	if found != _last_found_keys and found:
-		_tip("已获得：车钥匙。")
-	if heard != _last_heard_message and heard:
-		_tip("留言已听完。")
-	_refresh_objective(found, heard)
+	_runner = null
+	_graph_running = false
+	if not _transitioning:
+		if _panel == null or (not _panel.is_active() and not _panel.is_waiting()):
+			_locked = false
+		var found := bool(GameState.vars.get("home_found_keys", false))
+		var heard := bool(GameState.vars.get("home_heard_message", false))
+		if found != _last_found_keys and found:
+			_tip("已获得：车钥匙。")
+		if heard != _last_heard_message and heard:
+			_tip("留言已听完。")
+		_refresh_objective(found, heard)
+	runner.queue_free()
 
 
 func _refresh_objective(found: bool, heard: bool) -> void:
@@ -496,6 +492,21 @@ func _play_dialogue(entry: String, after: Callable) -> void:
 			after.call()
 		else:
 			_locked = false
+
+
+func _on_dialogue_paused(_entry: String) -> void:
+	# 对话等待外部状态变化时，释放场景操作
+	_locked = false
+
+
+func _on_dialogue_wait_ready(_entry: String) -> void:
+	# 条件已满足：先让玩家看完当前物件描述，再按空格继续对话
+	_locked = true
+	_tip("条件已满足，按空格继续对话。")
+
+
+func _on_dialogue_resumed(_entry: String) -> void:
+	_locked = true
 
 
 func _on_dialogue_finished(_entry: String) -> void:

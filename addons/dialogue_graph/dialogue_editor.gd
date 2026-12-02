@@ -629,6 +629,53 @@ func _build_inspector(n: DialogueGraphNode) -> void:
 		_mark_dirty()
 	_field("links", graph.links_of(i), links_commit, not graph.has_choices(i))
 
+	# 等待外部状态变化：条件不满足时暂停对话，条件满足后前往 links
+	if not graph.has_choices(i) and graph.ending_of(i).is_empty() and not graph.has_check(i):
+		var wait_header := Label.new()
+		wait_header.text = "— 等待状态 —"
+		inspector.add_child(wait_header)
+		var wait_data = d.get("wait", {})
+		if wait_data is Dictionary and not wait_data.is_empty():
+			var wait_hint := Label.new()
+			wait_hint.text = "  条件不满足时对话框暂停并释放场景操作；满足后自动前往 links。"
+			wait_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			wait_hint.add_theme_color_override("font_color", Color("9aa0a6"))
+			inspector.add_child(wait_hint)
+			var wait_editor = SHARED_CONDITION_EDITOR.new()
+			wait_editor.setup(wait_data.get("if", []), ["flag", "num", "str", "skill", "stat"])
+			wait_editor.changed.connect(func(conds: Array) -> void:
+				_begin_edit()
+				if conds.is_empty():
+					d.erase("wait")
+				else:
+					d["wait"] = {"if": conds.duplicate(true)}
+				_mark_dirty()
+				_commit_edit("编辑等待条件"))
+			inspector.add_child(wait_editor)
+			var remove_wait := Button.new()
+			remove_wait.text = "移除等待条件"
+			remove_wait.pressed.connect(func() -> void:
+				_begin_edit()
+				d.erase("wait")
+				_rebuild_keep_selection()
+				_commit_edit("移除等待条件"))
+			inspector.add_child(remove_wait)
+		else:
+			var add_wait := Button.new()
+			add_wait.text = "＋ 添加等待条件"
+			add_wait.tooltip_text = "条件不满足时暂停对话，释放场景操作；满足后继续到 links"
+			add_wait.pressed.connect(func() -> void:
+				_begin_edit()
+				d["wait"] = {"if": [["flag", "cola_taken", "==", true]]}
+				_rebuild_keep_selection()
+				_commit_edit("新增等待条件"))
+			inspector.add_child(add_wait)
+		if graph.links_of(i).is_empty():
+			var links_hint := Label.new()
+			links_hint.text = "  提示：等待条件需要一个 links 作为恢复目标。"
+			links_hint.add_theme_color_override("font_color", Color("ffb84d"))
+			inspector.add_child(links_hint)
+
 	# 节点级检定：进入节点后自动掷（被动），成功/失败两个出口
 	_build_check_editor(d, "节点检定（进入自动掷，被动）")
 

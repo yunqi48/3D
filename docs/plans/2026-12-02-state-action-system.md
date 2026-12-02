@@ -4,7 +4,7 @@
 
 **Goal:** 打通「定义变量 → 编辑动作 → 设置条件 → 执行动作 → 更新状态 → 刷新物品描述」的第一条完整链路，以书桌/可乐为验收案例。
 
-**Architecture:** 复用现有 `GameState` 作为运行时状态执行器，复用现有 `set_flag` 动作格式作为第一版动作模型；新增只读的 `ActionRegistry`（动作元数据/校验）、`StateSelector`（变量下拉）和 `GameState.state_changed` 信号；物品编辑器通过 `SceneWorkspace` 获取 `StateDatabase` 的变量列表，运行时由 `tutorial_home` 监听状态变化并刷新当前物件描述。
+**Architecture:** 复用现有 `GameState` 作为运行时状态执行器，复用现有 `set_flag` 动作格式作为第一版动作模型；新增只读的 `ActionRegistry`（动作元数据/校验）、`StateSelector`（变量下拉）和 `GameState.state_changed` 信号；物品编辑器通过 `SceneWorkspace` 获取 `StateDatabase` 的变量列表。`state_changed` 第一版只保留接口，不自动刷新物件描述，保持“先文本、后动作”的交互语义。
 
 **Tech Stack:** Godot 4.7 GDScript、自定义 headless 测试运行器（`tests/run_tests.gd`）、现有 `JsonService` 无损 JSON 读写。
 
@@ -21,7 +21,7 @@
 
 - 统一变量读取与变量下拉；
 - 动作元数据与编辑期校验；
-- 状态变化信号与当前物件描述刷新；
+- `state_changed` 状态变化信号（第一版仅保留接口，不自动刷新描述）；
 - 测试数据隔离；
 - 书桌/可乐纵向切片。
 
@@ -46,9 +46,9 @@
 - 条件求值有两套：`GameState.evaluate_condition()` 与 `StateTable._cond_ok()`；`unlocked` 只在后者支持。第一版不合并，只记录差异。
 - 动作编辑有两套：物品面板与对话编辑器；变量名都是手输。第一版先给物品面板加变量下拉，对话编辑器放 P1。
 - `InteractionValidator` 不校验 `states[].actions[]`。第一版必须接入 `ActionRegistry`。
-- `GameState` 没有状态变化信号，动作修改状态后当前物件描述不会立即刷新。
+- `GameState` 当时没有状态变化信号；现已新增 `state_changed`，但第一版不自动订阅/刷新。
 - 运行时 `vars` 是扁平命名空间，全局/场景同名变量可能冲突；第一版不改，作为 P2。
-- 物件模式是“先显示文本、再执行动作”；保留该语义，另加显式刷新。
+- 物件模式是“先显示文本、再执行动作”；保留该语义，第一版不做自动刷新。
 
 ### 第一版范围
 
@@ -56,14 +56,15 @@
 - 使用现有 `set_flag` 数据格式，不引入 `{id,type,parameters}` 新格式；`Set State` 只是 UI 名称。
 - 条件先保持隐式 AND；OR / 嵌套 / 条件式动作放到后续版本。
 - 第一版只接入物品编辑器；对话编辑器的 `set` 动作复用同一套格式，接入放 P1。
-- **书桌/可乐第一版采用方案 A**：只做 `cola_taken`，点击书桌拿取可乐，验证“状态 → 动作 → 描述刷新”链路。
+- **书桌/可乐第一版采用方案 A**：只做 `cola_taken`，点击书桌拿取可乐。
+  第一次点击显示“桌子上有可乐”，动作设置 `cola_taken=true`；第二次点击显示“一张桌子”。
   `desk_inspected` 和独立可乐热点放到 P1。
 
 ### 已知问题（本计划先修）
 
 - `tests/test_tutorial_home.gd` 直接读取 `Text/tutorial_home_interactions.json`，会被用户正在编辑的数据影响（当前 `coat` 状态为空，导致 1 个测试失败）。
 - 物品编辑器的变量名是手输的，没有从「状态」页变量列表下拉选择。
-- `GameState` 没有状态变化信号，物件描述不会在动作执行后立即刷新。
+- 第一版按需求保留“先文本、后动作”，不自动刷新当前物件描述；`state_changed` 仅保留接口。
 - `InteractionValidator` 不校验动作参数。
 
 ---
@@ -853,82 +854,50 @@ git commit -m "feat: choose state variables from dropdown in item editor"
 
 ---
 
-## Task 6: 状态变化后刷新当前物件描述
+## Task 6: 保留“先文本后动作”（不自动刷新描述）
+
+> 2026-12-02 执行后修订：第一版曾接入 `state_changed` 自动刷新，但点击书桌时
+> 玩家会直接看到动作后的文本，而不是先看到“桌子上有可乐”。
+> 现改为保留原有语义：第一次点击显示当前状态文本，动作在文本之后执行；
+> 下一次点击才显示新状态文本。
 
 **Files:**
 - Modify: `Dode/tutorial_home.gd`
 - Modify: `tests/test_tutorial_home.gd`
 
-**Step 1: 写失败测试**
+**Step 1: 调整测试**
 
-在 `tests/test_tutorial_home.gd` 的 `home` 测试段追加：
+在 `tests/test_tutorial_home.gd` 的 `home` 测试段：
 
 ```gdscript
-	# 点击书桌：先显示“有可乐”，动作设置 cola_taken=true 后同一帧刷新为“一张桌子”
+	# 点击书桌：第一次显示“有可乐”并设置 cola_taken=true，第二次显示“一张桌子”
 	GameState.vars["cola_taken"] = false
-	home.call("_on_hotspot", "desk")
-	t.expect_true(bool(GameState.vars.get("cola_taken", false)), "书桌点击设置 cola_taken")
 	var panel_node = home.get_node("DialoguePanel")
 	var speak: RichTextLabel = panel_node.get_node("DialogueBox/Margin/VBox/Line/SpeakText")
-	t.expect(speak.text, "一张桌子", "动作执行后描述立即刷新")
+	home.call("_on_hotspot", "desk")
+	t.expect_true(bool(GameState.vars.get("cola_taken", false)), "书桌点击设置 cola_taken")
+	t.expect(speak.text, "一张桌子，上面有你昨天买的可乐", "第一次点击显示有可乐")
+	home.call("_on_hotspot", "desk")
+	t.expect(speak.text, "一张桌子", "第二次点击显示拿走后的文本")
 ```
 
-**Step 2: 运行测试，确认失败**
+**Step 2: 不连接 `state_changed`**
 
-Expected: FAIL，`speak.text` 仍是“一张桌子，上面有你昨天买的可乐”。
+`tutorial_home.gd` **不要**连接 `GameState.state_changed`，也不要保留
+`_on_state_changed()` / `_refresh_active_description()` / `STATE_TABLE` preload。
 
-**Step 3: 接入 `state_changed`**
+`GameState.state_changed` 信号仍然保留，作为后续“显式刷新”场景的接口；
+第一版不自动订阅。
 
-在 `tutorial_home.gd` 顶部增加：
-
-```gdscript
-const STATE_TABLE := preload("res://Sctipt/SceneInteraction/StateTable.gd")
-```
-
-在 `_ready()` 中 `_connect_hotspots()` 之后加入：
-
-```gdscript
-	GameState.state_changed.connect(_on_state_changed)
-```
-
-新增函数：
-
-```gdscript
-func _on_state_changed(_var_name: String, _old_value, _new_value) -> void:
-	if _panel == null or _panel.is_active():
-		return
-	if _active_hotspot.is_empty():
-		return
-	_refresh_active_description()
-
-
-func _refresh_active_description() -> void:
-	var hotspot := _hs(_active_hotspot)
-	var states = hotspot.get("states", [])
-	if not (states is Array) or states.is_empty():
-		return
-	var row: Dictionary = STATE_TABLE.find_row(states, {
-		"vars": GameState.vars,
-		"sheet": CharacterDB.active_sheet(),
-		"unlocked": {"spot": _spot_unlocked, "listen": _listen_unlocked},
-	})
-	var text := str(row.get("text", ""))
-	if text.is_empty():
-		text = str(hotspot.get("content", hotspot.get("description", "")))
-	if text.is_empty():
-		return
-	_show_observation(_active_label, text)
-```
-
-**Step 4: 运行测试**
+**Step 3: 运行测试**
 
 Expected: `failures=0`。
 
-**Step 5: 提交**
+**Step 4: 提交**
 
 ```bash
 git add Dode/tutorial_home.gd tests/test_tutorial_home.gd
-git commit -m "feat: refresh active object description on state change"
+git commit -m "fix: keep text-before-actions semantics for object state changes"
 ```
 
 ---
@@ -1053,7 +1022,7 @@ git commit -m "docs: update state system data map and plan progress"
 - [x] `tests/test_state_selector.gd` 覆盖变量下拉。
 - [x] `tests/test_game_state.gd` 覆盖 `state_changed`。
 - [x] 物品编辑器可以用下拉选择变量，不再手输。
-- [x] 点击书桌设置 `cola_taken=true`，描述立即刷新为“一张桌子”。
+- [x] 第一次点击书桌显示“一张桌子，上面有你昨天买的可乐”；第二次点击显示“一张桌子”。
 - [x] `tests/run_tests.gd` 全部通过，`failures=0`。
 - [x] `docs/DATA_MAP.md` 与实际代码一致。
 - [x] `docs/audits/2026-12-02-state-system-audit.md` 的 P0 缺口全部关闭。
@@ -1090,11 +1059,21 @@ ALL TESTS PASSED
 ### 关键设计决策
 
 1. **不新建 `set_state` 存储格式**：第一版继续用 `set_flag`，`Set State` 只是 UI 文案；避免迁移现有数据。
-2. **不新建 `StateManager` 类**：运行时继续用 `GameState`；编辑器继续用 `StateDatabase`；通过 `variable_options()` 和 `state_changed` 连接。
+2. **不新建 `StateManager` 类**：运行时继续用 `GameState`；编辑器继续用 `StateDatabase`；通过 `variable_options()` 连接，`state_changed` 保留为显式刷新接口。
 3. **不新建 `ActionExecutor` 类**：运行时继续用 `GameState.apply_effects()`；`ActionRegistry` 只做元数据和校验。
 4. **条件先保持 AND**：`NarrativeConditionEditor`、`StateTable`、`GameState.evaluate_conditions` 当前都是隐式 AND；OR 需要统一升级，放 P2。
 5. **条件求值暂不合并**：`GameState` 与 `StateTable` 保留两套实现；第一版只记录差异，P2 再统一。
 6. **测试数据隔离**：`test_tutorial_home` 使用 `tests/fixtures/`，不再依赖用户正在编辑的 `Text/tutorial_home_interactions.json`。
-7. **保留“先显示文本、再执行动作”**：动作执行后通过 `state_changed` 显式刷新当前物件描述，不改变原有执行顺序。
+7. **保留“先显示文本、再执行动作”**：第一版不在动作执行后自动刷新描述；`state_changed` 只作为未来显式刷新场景的接口。
 8. **运行时 `vars` 暂不区分作用域**：全局/场景变量继续合并到同一个字典；同名冲突风险作为 P2 记录。
 9. **书桌/可乐第一版用方案 A**：只做 `cola_taken`，点击书桌拿取可乐；`desk_inspected` 和独立可乐热点放 P1。
+
+### 执行后追加（2026-12-02）
+
+- 对话节点新增可选 `wait` 条件：显示完节点文本后若条件不满足，对话暂停并释放场景操作；
+  `GameState.state_changed` 条件满足后进入“可继续”状态，保留当前物件描述，
+  玩家按继续键后才前往节点的 `links` 并恢复对话（避免物件描述被对话瞬间覆盖）。
+- 对话编辑器节点属性新增「— 等待状态 —」区块（添加/编辑/移除等待条件）。
+- `tutorial_home` 改为每次热点点击创建独立 `InteractionRunner`：等待对话期间旧 runner 继续等待，
+  玩家可以用新 runner 与场景互动（例如点击书桌拿可乐）。
+- 新增测试：`tests/test_dialogue_wait.gd`，覆盖直接对话、教程场景暂停恢复、runner 触发的等待对话。

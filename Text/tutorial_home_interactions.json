@@ -238,7 +238,21 @@
 			"mode": "object",
 			"description": "七夏经常穿的外套，搭在衣架上。",
 			"content": "你摸了摸外套。",
-			"states": []
+			"states": [
+				{
+					"if": [["flag", "home_key", "==", false]],
+					"text": "",
+					"actions": [
+						{
+							"type": "set_flag",
+							"kind": "flag",
+							"name": "",
+							"op": "set",
+							"value": false
+						}
+					]
+				}
+			]
 		},
 		"shoe": {
 			"label": "鞋柜",
@@ -422,7 +436,13 @@
 					"if": [["flag", "cola_taken", "==", false]],
 					"text": "一张桌子，上面有你昨天买的可乐",
 					"actions": [
-						{"type": "set_flag", "kind": "flag", "name": "cola_taken", "op": "set", "value": true}
+						{
+							"type": "set_flag",
+							"kind": "flag",
+							"name": "cola_taken",
+							"op": "set",
+							"value": true
+						}
 					]
 				},
 				{

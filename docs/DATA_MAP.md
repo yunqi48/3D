@@ -194,6 +194,30 @@ __start__ → accidental_home → Accidental → __end__
 ]
 ```
 
+### 等待外部状态后继续（`wait`）
+
+对话节点可以带一个可选的 `wait`：
+
+```json
+{
+  "DialogueName": "Home.wait_cola",
+  "content": "先去把可乐拿来。",
+  "links": "Home.after_cola",
+  "wait": {"if": [["flag", "cola_taken", "==", true]]}
+}
+```
+
+运行时行为：
+
+- 显示完本节点文本后检查 `wait.if`；
+- 条件不满足：对话暂停，发出 `dialogue_paused`，`tutorial_home` 解锁场景操作；
+- 条件满足（通过 `GameState.state_changed`）：进入“可继续”状态（`dialogue_wait_ready`），
+  保留当前物件描述；玩家按继续键/空格后才前往本节点的 `links` 并发出 `dialogue_resumed`；
+- 如果条件在进入节点时已经满足，则不会暂停，按普通节点继续。
+
+编辑器入口：对话编辑器节点属性里的「— 等待状态 —」→「＋ 添加等待条件」。
+等待节点需要一个 `links` 作为恢复目标；建议同时写一句提示文本（例如“先去把可乐拿来”）。
+
 ## 6. 角色 / 规则数据
 
 | 文件 | 内容 | 读取者 |
@@ -271,14 +295,20 @@ main.tscn (use_scene_flow = true)
   - `apply_effects(effects)`：统一执行状态修改
   - `apply_state_defaults(scene_id, states_path)`：进入场景时补齐默认值
   - `_set_var(name, value)`：写入并触发 Debug 日志
-  - `state_changed(var_name, old_value, new_value)`：任一变量变化时发出，供场景表现刷新
+  - `state_changed(var_name, old_value, new_value)`：任一变量变化时发出；第一版没有自动订阅，作为后续显式刷新接口
 - `Sctipt/SceneInteraction/InteractionRunner.gd`
   - 物件模式 `_run_next_action()`：执行 `set_flag` 等动作
   - 图模式 `_apply_effects()`：执行节点级 `set_flag`
 - `Dode/mainpanle.gd`
   - 对话节点/选项的 `set` 效果也走 `GameState.apply_effects()`
+  - 节点带 `wait` 且条件不满足时：暂停对话，发出 `dialogue_paused`；
+	监听 `GameState.state_changed`，条件满足后发出 `dialogue_wait_ready`；
+	玩家按继续键后才发出 `dialogue_resumed` 并前往 `links`
 - `Dode/tutorial_home.gd`
-  - 监听 `GameState.state_changed`，动作执行后刷新当前物件描述
+  - 第一版不监听 `state_changed`：点击物件时先显示当前状态文本，再执行动作；
+	下一次点击才显示新状态文本（例如书桌第一次显示“有可乐”，第二次显示“一张桌子”）
+  - 监听对话面板的 `dialogue_paused` / `dialogue_resumed`：等待状态时解锁场景操作，
+	恢复后重新锁定
 
 ### 编辑器
 

@@ -4,6 +4,10 @@
 > 范围：`GameState`、`InteractionRunner`、`scene_interaction_panel`、`StateEditor`、`ConditionEditor`、`InteractionValidator`
 > 目的：确认现有能力，避免重复开发；为「通用状态与动作系统」第一版确定真实缺口。
 > 结论：**不需要新建一套 StateManager / ActionExecutor。现有系统已经能执行状态修改，主要缺的是编辑体验、统一校验、状态变化通知和条件求值收敛。**
+>
+> **执行后修订（2026-12-02）**：`state_changed` 信号已实现，但第一版**不自动订阅**。
+> 物件描述保留“先显示文本、再执行动作”的语义：第一次点击显示当前状态文本，动作修改状态后不立即刷新，下一次点击才显示新文本。
+> 这样书桌第一次点击显示“一张桌子，上面有你昨天买的可乐”，第二次点击才显示“一张桌子”。
 
 ---
 

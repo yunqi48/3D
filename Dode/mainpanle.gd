@@ -23,6 +23,11 @@ signal dialogue_started(entry_name: String)
 ## 一段对话正常结束（走到无 links/无选项/无结局的节点）时发出
 signal dialogue_finished(entry_name: String)
 
+## 对话等待外部状态变化：面板暂停、释放场景操作；条件满足后等待玩家继续
+signal dialogue_paused(entry_name: String)
+signal dialogue_wait_ready(entry_name: String)
+signal dialogue_resumed(entry_name: String)
+
 ## 面板加载完后自动播放的入口；留空则由外部显式调用 start_dialogue
 @export var auto_start_entry: String = ""
 ## 对话数据文件（换文件时改这里，或调用 load_dialogue_file）
@@ -52,6 +57,12 @@ var _skip_advance_frame: bool = false
 var _pending_check: Dictionary = {}
 ## 结果卡关闭后要执行的跳转
 var _check_after: Callable
+## 等待外部状态变化：条件满足后自动继续到 links
+var _waiting := false
+var _wait_ready := false
+var _wait_conditions: Array = []
+var _wait_resume_name := ""
+var _wait_entry := ""
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -70,6 +81,7 @@ func _ready() -> void:
 		if cont.is_valid():
 			cont.call())
 	GameState.check_resolved.connect(_on_check_resolved)
+	GameState.state_changed.connect(_on_state_changed)
 	load_dialogue_file(dialogue_path)
 	if not auto_start_entry.is_empty() and not dialogues.is_empty():
 		start_dialogue(auto_start_entry)
@@ -115,7 +127,7 @@ func start_scene(scene_name: String) -> bool:
 
 ## 结束当前对话：清运行时状态、隐藏面板、发 dialogue_finished
 func stop_dialogue() -> void:
-	if not _active:
+	if not _active and not _waiting:
 		return
 	var finished_name := ""
 	if current_index >= 0 and current_index < dialogues.size():
@@ -127,6 +139,10 @@ func stop_dialogue() -> void:
 
 func is_active() -> bool:
 	return _active
+
+
+func is_waiting() -> bool:
+	return _waiting
 
 
 ## 显示一条不进入对话队列的观察/旁白文本（物件点击、房间初始描述等）。
@@ -161,6 +177,11 @@ func _reset_runtime() -> void:
 	_skip_advance_frame = false
 	_pending_check = {}
 	_check_after = Callable()
+	_waiting = false
+	_wait_ready = false
+	_wait_conditions = []
+	_wait_resume_name = ""
+	_wait_entry = ""
 	if _check_popup != null:
 		_check_popup.hide()
 	_clear_choices()
@@ -176,6 +197,8 @@ func _process(_delta: float) -> void:
 	# 手柄选中选项的那一帧跳过推进，避免把新台词立刻跳过
 	if _choice_just_selected:
 		_choice_just_selected = false
+	elif _wait_ready and InputManager.just_pressed(InputManager.ADVANCE):
+		_resume_from_wait()
 	elif _active and not _dialogue_over and InputManager.just_pressed(InputManager.ADVANCE):
 		_advance()
 
@@ -270,20 +293,26 @@ func _show_dialogue(index: int) -> void:
 	_pending_check = node_check if node_check is Dictionary else {}
 	$EndingBanner.hide()
 
+	# 空的 wait 节点：保留上一句的说话人和文本，作为暂停提示
+	var wait_data = d.get("wait", {})
+	var keep_previous: bool = str(d.text).strip_edges().is_empty() and wait_data is Dictionary and not wait_data.is_empty()
+
 	# pid 配色：说话人名字着色（角色表优先，节点里的 name 可覆盖）
 	var pid := int(d.get("pid", -1))
 	var speaker_name := str(d.get("name", ""))
 	if speaker_name.is_empty():
 		speaker_name = CharacterDB.name_for(pid)
-	$DialogueBox/Margin/VBox/Line/SpeakerText.add_theme_color_override("font_color", CharacterDB.color_for(pid))
-	$DialogueBox/Margin/VBox/Line/SpeakerText.text = "%s:" % speaker_name
+	if not keep_previous:
+		$DialogueBox/Margin/VBox/Line/SpeakerText.add_theme_color_override("font_color", CharacterDB.color_for(pid))
+		$DialogueBox/Margin/VBox/Line/SpeakerText.text = "%s:" % speaker_name
 
 	# 立绘：节点里没写就用角色表里的默认立绘
 	_current_avatar = str(d.get("avatar", ""))
 	if _current_avatar.is_empty():
 		_current_avatar = str(CharacterDB.get_character(pid).get("avatar", ""))
 
-	$DialogueBox/Margin/VBox/Line/SpeakText.text = d.text
+	if not keep_previous:
+		$DialogueBox/Margin/VBox/Line/SpeakText.text = d.text
 	_clear_choices()
 	_start_typing(d)
 	print("显示第 %d 条: %s" % [current_index, d.text])
@@ -327,7 +356,58 @@ func _typing_finished() -> void:
 		_pending_check = {}
 		_run_dialogue_check(check, str(d.get("links", "")))
 		return
+	if _pause_if_waiting(d):
+		return
 	_update_choices(d)
+
+
+## 节点带 wait 条件且当前不满足时：暂停对话，释放场景操作。
+func _pause_if_waiting(d: Dictionary) -> bool:
+	var wait = d.get("wait", {})
+	if not (wait is Dictionary) or wait.is_empty():
+		return false
+	var conds = wait.get("if", [])
+	if not (conds is Array) or conds.is_empty():
+		return false
+	if GameState.evaluate_conditions(conds):
+		return false
+	_waiting = true
+	_wait_ready = false
+	_wait_conditions = conds.duplicate(true)
+	_wait_resume_name = str(d.get("links", ""))
+	_wait_entry = str(d.get("dialogue_name", ""))
+	_active = false
+	_clear_choices()
+	dialogue_paused.emit(_wait_entry)
+	return true
+
+
+## 外部状态变化：条件满足后先等玩家继续，保留当前物件描述可见。
+func _on_state_changed(_var_name: String, _old_value, _new_value) -> void:
+	if not _waiting or _wait_ready:
+		return
+	if GameState.evaluate_conditions(_wait_conditions):
+		_wait_ready = true
+		dialogue_wait_ready.emit(_wait_entry)
+
+
+func _resume_from_wait() -> void:
+	if not _waiting:
+		return
+	_waiting = false
+	_wait_ready = false
+	_active = true
+	show()
+	var resume_name := _wait_resume_name
+	var entry := _wait_entry
+	_wait_conditions = []
+	_wait_resume_name = ""
+	_wait_entry = ""
+	dialogue_resumed.emit(entry)
+	if resume_name.is_empty():
+		stop_dialogue()
+	else:
+		_goto_name(resume_name)
 
 # 结局节点：显示标题横幅、锁推进、发信号、记录结局并存档
 func _show_ending(ending: Dictionary) -> void:

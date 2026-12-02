@@ -73,13 +73,59 @@
 		"Scene": "accidental_home",
 		"DialogueName": "accidental_home.006",
 		"attributes": {
-			"name": "",
-			"pid": 1
+			"name": "七夏",
+			"pid": 2,
+			"avatar": ""
 		},
 		"content": "我记得我放在桌子上了",
-		"links": null,
+		"links": "accidental_home.007",
 		"_editor": {
 			"pos": [2000, 0]
+		}
+	},
+	{
+		"Scene": "accidental_home",
+		"DialogueName": "accidental_home.007",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2,
+			"avatar": ""
+		},
+		"content": "",
+		"links": "accidental_home.008",
+		"_editor": {
+			"pos": [2400, 0]
+		},
+		"wait": {
+			"if": [["flag", "cola_taken", "==", true]]
+		}
+	},
+	{
+		"Scene": "accidental_home",
+		"DialogueName": "accidental_home.008",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2,
+			"avatar": ""
+		},
+		"content": "啊哈，你在这里",
+		"links": "accidental_home.009",
+		"_editor": {
+			"pos": [2840, 0]
+		}
+	},
+	{
+		"Scene": "accidental_home",
+		"DialogueName": "accidental_home.009",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2,
+			"avatar": ""
+		},
+		"content": "诱人的小东西",
+		"links": null,
+		"_editor": {
+			"pos": [3240, 0]
 		}
 	}
 ]
