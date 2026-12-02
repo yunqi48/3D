@@ -92,6 +92,13 @@
 - 统一 `NarrativeConditionEditor`，供场景转场、交互编辑器、对话编辑器使用；对话条件允许 `flag/num/str/skill/stat`，交互/状态允许 `unlocked`。
 - 状态表（条件 → 文本）仍留在「物品」标签页底部编辑。
 
+### 物品编辑器补充（2026-12-02）
+
+- 物件 Inspector 支持 `requires_skill`（需要技能）、`initially_hidden`（技能成功前隐藏）、`unlocked_text`（解锁后按钮文字），与运行时 `tutorial_home.gd` 对齐。
+- 物件状态动作新增 `skill_check`：成功/失败分支分别执行 `success` / `failure` 动作数组，运行时 `InteractionRunner` 同步支持；编辑器提供技能下拉（读取 `Text/CoCData.json` 的 97 个技能）与难度下拉（常规/困难/极难）。
+- 「状态」标签页变量名可编辑（重命名不会自动改写对话/交互里的旧引用）。
+- 运行时进入场景时读取 `GlobalStates.json` + `Text/States/<scene_id>.json` 的默认值补齐 `GameState.vars`，使 `flag == false` 这类条件真正成立。
+
 ### M3：场景工作区
 
 - `SceneContext`：当前场景 ID、名称、入口对话、对话/交互/状态文件路径。
@@ -267,7 +274,6 @@ Text/
 - 拆分多场景共用的对话文件，或新增多文件加载器。
 - 把 `state_tables` 从交互文件迁入状态数据。
 - 场景转场和 `entry_dialogue_id` 接入游戏流程。
-- 用 `States.json` 默认值初始化 `GameState.vars`。
 - 场景层面校验错误自动跳回场景管理器定位。
 - 变量重命名与引用批量更新。
 - 运行时预览 / 在编辑器内试跑当前场景。

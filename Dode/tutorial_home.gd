@@ -34,6 +34,7 @@ var _hotspots: Dictionary = {}
 var _skill_buttons: Dictionary = {}
 var _tip_queue: Array[String] = []
 
+var _interaction_signature := ""
 var _locked := false
 var _transitioning := false
 var _graph_running := false
@@ -62,6 +63,8 @@ func _ready() -> void:
 	_panel.dialogue_finished.connect(_on_dialogue_finished)
 	_result_popup.dismissed.connect(_on_result_dismissed)
 	_tip_timer.timeout.connect(_on_tip_timeout)
+	# 用 Text/States 里的默认值补齐剧情变量，否则 “flag == false” 这类条件永远不成立。
+	GameState.apply_state_defaults(SCENE_ID)
 	if not _load_interactions():
 		return
 	_apply_interactions()
@@ -150,7 +153,25 @@ func _load_interactions() -> bool:
 		push_error("交互图读取失败: " + interaction_path)
 		return false
 	_data = raw
+	_interaction_signature = FileAccess.get_md5(interaction_path)
 	return true
+
+
+## 编辑器里保存交互文件后，点击热点时按文件内容热重载，避免游戏显示旧文本。
+func _reload_interactions_if_changed() -> void:
+	if FileAccess.get_md5(interaction_path) == _interaction_signature:
+		return
+	if not _load_interactions():
+		return
+	_apply_interactions()
+	# 保留本次游戏里已经完成的主动检定，避免热重载把已解锁热点重新隐藏。
+	if _spot_unlocked:
+		_reveal_for_skill("侦查")
+	if _listen_unlocked:
+		_reveal_for_skill("聆听")
+	_refresh_objective(
+		bool(GameState.vars.get("home_found_keys", false)),
+		bool(GameState.vars.get("home_heard_message", false)))
 
 
 func _apply_interactions() -> void:
@@ -207,7 +228,15 @@ func _door_transition_text() -> String:
 # ---------- UI ----------
 
 func _show_default() -> void:
-	_describe("客厅", "你站在客厅中央。雨还没下，空气闷得发沉。")
+	_show_observation("客厅", "你站在客厅中央。雨还没下，空气闷得发沉。")
+
+
+## 物件观察文本改到对话框里显示；DescPanel 保留但默认隐藏，方便随时改回来。
+func _show_observation(title: String, text: String) -> void:
+	if text.strip_edges().is_empty():
+		return
+	_desc_panel.visible = false
+	_panel.show_narration(title, text)
 
 
 func _describe(title: String, text: String) -> void:
@@ -343,6 +372,10 @@ func _on_hotspot(id: String) -> void:
 	var button: Button = _hotspots.get(id, null)
 	if button == null:
 		return
+	_reload_interactions_if_changed()
+	button = _hotspots.get(id, null)
+	if button == null:
+		return
 	_active_hotspot = id
 	_active_label = button.text
 	_last_found_keys = bool(GameState.vars.get("home_found_keys", false))
@@ -361,7 +394,7 @@ func _on_hotspot(id: String) -> void:
 
 
 func _on_runner_text(text: String) -> void:
-	_describe(_active_label, text)
+	_show_observation(_active_label, text)
 
 
 func _on_runner_dialogue(entry: String) -> void:
@@ -438,7 +471,7 @@ func _play_dialogue(entry: String, after: Callable) -> void:
 
 func _on_dialogue_finished(_entry: String) -> void:
 	_panel.visible = false
-	_desc_panel.visible = true
+	_desc_panel.visible = false
 	var after := _after_dialogue
 	_after_dialogue = Callable()
 	if not _graph_running:

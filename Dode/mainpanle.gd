@@ -56,6 +56,10 @@ var _check_after: Callable
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	add_to_group("dialogue_panel")
+	# 场景里保留占位文本便于在编辑器里定位；运行时先隐藏并清空。
+	hide()
+	$DialogueBox/Margin/VBox/Line/SpeakerText.text = ""
+	$DialogueBox/Margin/VBox/Line/SpeakText.text = ""
 	_check_popup = preload("res://Dode/CheckPopup.gd").new()
 	add_child(_check_popup)
 	_check_popup.dismissed.connect(func() -> void:
@@ -123,6 +127,27 @@ func stop_dialogue() -> void:
 
 func is_active() -> bool:
 	return _active
+
+
+## 显示一条不进入对话队列的观察/旁白文本（物件点击、房间初始描述等）。
+## 不占用对话推进逻辑，玩家点其他物件时会直接替换。
+func show_narration(speaker: String, text: String) -> void:
+	if _typing_tween:
+		_typing_tween.kill()
+		_typing_tween = null
+	_typing = false
+	_active = false
+	_dialogue_over = false
+	_awaiting_check = false
+	_pending_check = {}
+	_clear_choices()
+	var speaker_text: Label = $DialogueBox/Margin/VBox/Line/SpeakerText
+	var speak_text: RichTextLabel = $DialogueBox/Margin/VBox/Line/SpeakText
+	speaker_text.text = "" if speaker.strip_edges().is_empty() else "%s:" % speaker
+	speaker_text.add_theme_color_override("font_color", Color(1, 0.72, 0.30))
+	speak_text.text = text
+	speak_text.visible_ratio = 1.0
+	show()
 
 ## 重新开始前清掉上一次的运行时残留
 func _reset_runtime() -> void:
@@ -250,15 +275,15 @@ func _show_dialogue(index: int) -> void:
 	var speaker_name := str(d.get("name", ""))
 	if speaker_name.is_empty():
 		speaker_name = CharacterDB.name_for(pid)
-	$SpeakerText.add_theme_color_override("font_color", CharacterDB.color_for(pid))
-	$SpeakerText.text = "%s:" % speaker_name
+	$DialogueBox/Margin/VBox/Line/SpeakerText.add_theme_color_override("font_color", CharacterDB.color_for(pid))
+	$DialogueBox/Margin/VBox/Line/SpeakerText.text = "%s:" % speaker_name
 
 	# 立绘：节点里没写就用角色表里的默认立绘
 	_current_avatar = str(d.get("avatar", ""))
 	if _current_avatar.is_empty():
 		_current_avatar = str(CharacterDB.get_character(pid).get("avatar", ""))
 
-	$SpeakText.text = d.text
+	$DialogueBox/Margin/VBox/Line/SpeakText.text = d.text
 	_clear_choices()
 	_start_typing(d)
 	print("显示第 %d 条: %s" % [current_index, d.text])
@@ -268,24 +293,24 @@ func _start_typing(d: Dictionary) -> void:
 	if _typing_tween:
 		_typing_tween.kill()
 	var chars: int = _plain_length(d.text)
-	$SpeakText.visible_ratio = 0.0
+	$DialogueBox/Margin/VBox/Line/SpeakText.visible_ratio = 0.0
 	if chars <= 0:
 		# 空文本直接显示完成，无需打字
-		$SpeakText.visible_ratio = 1.0
+		$DialogueBox/Margin/VBox/Line/SpeakText.visible_ratio = 1.0
 		_typing = false
 		_typing_finished()
 		return
 	_typing = true
 	var duration: float = float(chars) / TYPING_SPEED
 	_typing_tween = create_tween()
-	_typing_tween.tween_property($SpeakText, "visible_ratio", 1.0, duration)
+	_typing_tween.tween_property($DialogueBox/Margin/VBox/Line/SpeakText, "visible_ratio", 1.0, duration)
 	_typing_tween.tween_callback(_typing_finished)
 
 # 空格跳过：立即显示全文
 func _skip_typing() -> void:
 	if _typing_tween:
 		_typing_tween.kill()
-	$SpeakText.visible_ratio = 1.0
+	$DialogueBox/Margin/VBox/Line/SpeakText.visible_ratio = 1.0
 	_typing = false
 	_typing_finished()
 
@@ -354,7 +379,7 @@ func _update_choices(d: Dictionary) -> void:
 		var btn := Button.new()
 		btn.text = c.get("text", "")
 		btn.pressed.connect(_on_choice_selected.bind(c))
-		$ChoiceBox.add_child(btn)
+		$DialogueBox/Margin/VBox/ChoiceBox.add_child(btn)
 		buttons.append(btn)
 	# 手柄/方向键支持：上下键在选项间移动焦点，A/空格 选中；鼠标点击照常可用
 	for i in buttons.size():
@@ -363,13 +388,13 @@ func _update_choices(d: Dictionary) -> void:
 		if i < buttons.size() - 1:
 			buttons[i].focus_neighbor_bottom = buttons[i + 1].get_path()
 	buttons[0].grab_focus()
-	$ChoiceBox.show()
+	$DialogueBox/Margin/VBox/ChoiceBox.show()
 
 # 清空并隐藏选项按钮
 func _clear_choices() -> void:
-	for child in $ChoiceBox.get_children():
+	for child in $DialogueBox/Margin/VBox/ChoiceBox.get_children():
 		child.queue_free()
-	$ChoiceBox.hide()
+	$DialogueBox/Margin/VBox/ChoiceBox.hide()
 
 # 点击某个选项：先应用选项级 set，再跳到它指向的对话
 func _on_choice_selected(choice: Dictionary) -> void:

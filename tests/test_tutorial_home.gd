@@ -55,3 +55,22 @@ func run(t) -> void:
 	t.expect_true(panel != null and panel.visible, "切换进入后开始入口对话")
 	t.expect_true(bool(panel.get("_active")), "入口对话正在播放")
 	home2.free()
+
+	# 状态定义默认值：用独立临时文件验证，不依赖具体场景数据。
+	var temp_path := "user://state_defaults_test.json"
+	JsonHelper.save_json_file(temp_path, {
+		"version": 1,
+		"scene_id": "DefaultsTest",
+		"variables": [
+			{"name": "defaults_test_flag", "type": "flag", "default": true},
+			{"name": "defaults_test_num", "type": "num", "default": 7},
+		],
+	})
+	GameState.vars.erase("defaults_test_flag")
+	GameState.vars.erase("defaults_test_num")
+	GameState.apply_state_defaults("DefaultsTest", temp_path)
+	t.expect_true(bool(GameState.vars.get("defaults_test_flag", false)), "状态默认值：flag")
+	t.expect(int(GameState.vars.get("defaults_test_num", 0)), 7, "状态默认值：num")
+	GameState.vars.erase("defaults_test_flag")
+	GameState.vars.erase("defaults_test_num")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))

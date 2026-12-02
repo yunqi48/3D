@@ -314,7 +314,7 @@ func _build_inspector() -> void:
 	title.add_theme_font_size_override("font_size", 18)
 	_inspector.add_child(title)
 
-	_line_field("变量名", _selected_name, Callable(), false)
+	_line_field("变量名", _selected_name, func(text: String) -> void: _rename_selected(text))
 	_line_field("作用域", "全局" if _selected_scope == "global" else "场景", Callable(), false)
 
 	var type_row := HBoxContainer.new()
@@ -397,6 +397,26 @@ func _parse_default(type: String, text: String):
 			return int(value)
 		return value.to_float()
 	return value
+
+
+func _rename_selected(text: String) -> void:
+	if db == null or _selected_name.is_empty():
+		return
+	var target := text.strip_edges()
+	if target == _selected_name:
+		return
+	if target.is_empty():
+		_status.text = "变量名不能为空"
+		_build_inspector()
+		return
+	if not db.rename_variable(_selected_name, _selected_scope, target):
+		_status.text = "变量名已存在或无效：" + target
+		_build_inspector()
+		return
+	_selected_name = target
+	_record_history()
+	_refresh_all()
+	_status.text = "变量已重命名（对话/交互里的旧引用不会自动改写）"
 
 
 func _change_type(type: String) -> void:

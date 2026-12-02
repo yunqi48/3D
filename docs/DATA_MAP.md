@@ -1,0 +1,303 @@
+# 剧情 / 状态数据地图
+
+> 更新：2026-12-02
+> 适用范围：`Text/` 下的数据文件、剧情编辑器、运行时读取关系。
+> 目的：开发「状态修改系统」前，先明确每份 JSON 的职责、归属和读写者。
+
+## 1. 总览
+
+```
+Text/
+  Scenes.json                      场景总索引（场景管理器编辑，运行时 SceneDirector 读取）
+  tutorial_home_interactions.json  accidental_home 的物件/交互数据（物品页编辑，tutorial_home 读取）
+  tutorial_home_scene.json         旧版场景交互数据（仅旧编辑器使用，运行时不再读取）
+  GlobalStates.json                全局变量定义（空）
+  States/
+    Bunker.json                    Bunker 场景变量定义
+    Accidental.json                Accidental 场景变量定义（空）
+    accidental_home.json           accidental_home 场景变量定义（当前只有 kele）
+  Text.json                        Bunker 主线对话（63 条）
+  Accidental home.json             教程室内对话（6 条）
+  Accidental discharge of firearms.json  出门后剧情对话（3 条）
+  DialogueTemplate.json            对话模板示例（当前未被运行时引用）
+  DialogueChecksDemo.json          检定演示（仅测试引用）
+  Characters.json                  角色表（姓名/颜色/立绘/角色卡）
+  CoCData.json                     CoC 7e 技能与职业数据（97 技能、28 职业）
+  Backups/                         迁移备份（不参与运行）
+```
+
+当前主场景设置：`Scene/main.tscn` 里 `use_scene_flow = true`，所以运行主场景会走
+`SceneDirector → Scenes.json → __start__ → accidental_home → Accidental → __end__`。
+
+`Bunker` 不在当前场景流里，但它的对话和状态定义仍然保留。
+
+## 2. `Text/Scenes.json` — 场景总索引
+
+**编辑**：剧情编辑器 → 场景管理器（`SceneDatabase` / `SceneEditor`）
+**读取**：`Sctipt/SceneDirector.gd`、`Sctipt/Main.gd`
+**格式**：`start` / `end` / `scenes[]` / `transitions[]`
+
+当前场景：
+
+| scene_id | dialogue | interactions | states |
+|---|---|---|---|
+| `Bunker` | `res://Text/Text.json` | 空 | `res://Text/States/Bunker.json` |
+| `Accidental` | `res://Text/Accidental discharge of firearms.json` | 空 | `res://Text/States/Accidental.json` |
+| `accidental_home` | `res://Text/Accidental home.json` | `res://Text/tutorial_home_interactions.json` | `res://Text/States/accidental_home.json` |
+
+当前转场：
+
+```
+__start__ → accidental_home → Accidental → __end__
+```
+
+约定：
+
+- `scene_id` 是稳定 ID，不依赖数组下标。
+- `entry_dialogue_id` 是对话节点里的 `DialogueName`。
+- `files.dialogue / files.interactions / files.states` 决定这个场景的数据来源。
+- 场景级转场 `transitions[].if` 使用统一条件格式。
+
+## 3. `Text/tutorial_home_interactions.json` — 物件/交互数据
+
+**编辑**：剧情编辑器 →「物品」标签页（`addons/dialogue_graph/scene_interaction_panel.gd`）
+**读取**：
+- `Dode/tutorial_home.gd`（加载交互数据、应用物件文本）
+- `Sctipt/SceneInteraction/InteractionRunner.gd`（执行热点状态与动作）
+- `addons/narrative_editor/Core/InteractionValidator.gd`（结构校验）
+- `StateDatabase.scan_references()`（扫描变量引用）
+
+顶层字段：
+
+| 字段 | 用途 |
+|---|---|
+| `version` | 数据版本 |
+| `hotspots` | 热点（物件）定义 |
+| `functions` | 交互图函数（当前只有 `describe`） |
+| `state_tables` | 交互图节点用的状态表（条件 → 文本） |
+| `meta` | 室内对话路径、出门剧情路径、目标、提示、检定奖励等 |
+
+`hotspots` 当前 9 个：`window / coat / shoe / sofa / table / desk / drawer / machine / door`。
+每个热点包含：
+
+```json
+{
+  "label": "书桌",
+  "mode": "object",
+  "description": "悬停/观察描述",
+  "content": "点击后正文（没有状态匹配时的回退文本）",
+  "requires_skill": "侦查",
+  "initially_hidden": false,
+  "unlocked_text": "解锁后按钮文字",
+  "states": [
+    {
+      "if": [["flag", "kele", "==", false]],
+      "text": "一张桌子",
+      "actions": [
+        {"type": "set_flag", "kind": "flag", "name": "kele", "op": "set", "value": true}
+      ]
+    }
+  ],
+  "graph": { "nodes": [], "edges": [] }
+}
+```
+
+### 物件模式（`mode: "object"`）
+
+运行时点击顺序：
+
+1. 按 `states` 从上到下匹配条件，取第一条成立（或 `default`）的文本；
+2. 没有状态 / 都不匹配时，回退到 `content`；
+3. `content` 也为空时，回退到 `description`；
+4. 显示文本后执行该状态里的 `actions`。
+
+支持的物件动作：
+
+| 动作 | 字段 | 说明 |
+|---|---|---|
+| `set_flag` | `kind` / `name` / `op` / `value` | 修改 `GameState.vars` |
+| `unlock_hotspot` | `hotspot` | 显示/解锁热点 |
+| `play_dialogue` | `entry` | 播放对话，等待对话结束 |
+| `skill_check` | `skill` / `difficulty` / `success` / `failure` | 掷检定，按结果执行分支动作 |
+| `leave_scene` | — | 离开场景 |
+
+`set_flag` 的 `kind`：
+
+- `flag`：`op` 支持 `set` / `toggle`
+- `num`：`op` 支持 `set` / `add`
+- `str`：`op` 支持 `set`
+
+### 交互图模式（`mode: "graph"`）
+
+热点走 `graph.nodes / graph.edges`，执行流走 `exec` 引脚，数据引脚按拉取求值。
+图节点可用 `show_text`、`get_state_text`、`branch`、`skill_check`、`play_dialogue`、`set_flag`、`unlock_hotspot`、`leave_scene`、`end`、`function_call`、`literal`。
+
+### 当前数据注意点
+
+- `coat` 的物件状态目前是 **0 条**，`coat_description` 状态表也是空的；点击外套会回退到 `content`。
+- `desk` 已配置 `kele` 的两种状态和 `set_flag` 动作，点击书桌会在“有可乐 / 没可乐”之间切换。
+- 状态动作在编辑器的「物品」页里已经提供结构化控件（类型/变量名/操作/值），不需要手写 JSON。
+- `requires_skill` / `initially_hidden` / `unlocked_text` 控制“主动检定成功后解锁热点”。
+
+## 4. `Text/States/*.json` — 状态变量定义
+
+**编辑**：剧情编辑器 →「状态」标签页（`StateDatabase` / `StateEditor`）
+**读取**：`GameState.apply_state_defaults()`（进入场景时补齐默认值）、`StateValidator`、`StateDatabase.scan_references()`
+
+格式：
+
+```json
+{
+  "version": 1,
+  "scene_id": "accidental_home",
+  "variables": [
+    {"name": "kele", "type": "flag", "default": false, "description": ""}
+  ]
+}
+```
+
+变量类型：`flag` / `num` / `str`。
+
+当前变量：
+
+| 文件 | 变量 |
+|---|---|
+| `Text/States/accidental_home.json` | `kele`（flag，默认 false） |
+| `Text/States/Bunker.json` | `accepted_chip`、`found_hound_tracks`、`has_chip`、`heard_second_breath`、`saw_linlan_wound`、`trust` |
+| `Text/States/Accidental.json` | 空 |
+| `Text/GlobalStates.json` | 空 |
+
+运行时初始化规则：
+
+- 进入场景时读取 `GlobalStates.json` + `Text/States/<scene_id>.json`；
+- 只补齐 `GameState.vars` 里还不存在的变量，不覆盖已有运行值；
+- 因此重复进入场景不会重置剧情进度。
+
+## 5. 对话 JSON
+
+对话文件都是数组，每条包含 `Scene`、`DialogueName`、`content`、`links`、`choices`、`set`、`if`、`check`、`ending` 等字段。
+
+| 文件 | 条数 | 用途 | 读取者 |
+|---|---|---|---|
+| `Text/Text.json` | 63 | Bunker 主线 | 主场景 `Mainpanle`、`Main.gd` |
+| `Text/Accidental home.json` | 6 | 教程室内对话 | `tutorial_home.gd` 的 `home_dialogue_path` |
+| `Text/Accidental discharge of firearms.json` | 3 | 出门后剧情 | `tutorial_home.gd` 的 `story_path`；`Scenes.json` 的 `Accidental` 场景 |
+| `Text/DialogueTemplate.json` | 5 | 模板示例 | 当前未被运行时引用 |
+| `Text/DialogueChecksDemo.json` | 7 | 检定演示 | 仅 `tests/test_coc_dialogue.gd` |
+
+对话里的 `set` 效果和交互动作使用同一套 `GameState.apply_effects()`：
+
+```json
+"set": [
+  ["flag", "has_chip", "set", true],
+  ["num", "trust", "add", 1]
+]
+```
+
+## 6. 角色 / 规则数据
+
+| 文件 | 内容 | 读取者 |
+|---|---|---|
+| `Text/Characters.json` | 角色表（姓名、颜色、立绘、角色卡） | `CharacterDB`、角色编辑器 |
+| `Text/CoCData.json` | 97 个技能、28 个职业、技能基础值 | `CoCData`、角色创建、对话编辑器、物品编辑器技能下拉 |
+
+## 7. 旧版 / 备份
+
+| 文件 | 状态 |
+|---|---|
+| `Text/tutorial_home_scene.json` | **旧版**场景交互数据，只被旧 `addons/dialogue_graph/scene_interaction_editor.gd` 读写；运行时和 `tutorial_home.gd` 不读它 |
+| `Text/Backups/` | 迁移备份，不参与运行，已加入 `.gitignore` |
+
+## 8. 数据关系图
+
+```
+Scenes.json
+├─ Bunker
+│   ├─ dialogue → Text/Text.json
+│   └─ states   → Text/States/Bunker.json
+├─ Accidental
+│   ├─ dialogue → Text/Accidental discharge of firearms.json
+│   └─ states   → Text/States/Accidental.json
+└─ accidental_home
+    ├─ dialogue     → Text/Accidental home.json
+    ├─ interactions → Text/tutorial_home_interactions.json
+    │                  └─ meta.home_dialogue_path → Text/Accidental home.json
+    │                  └─ meta.story_path        → Text/Accidental discharge of firearms.json
+    └─ states       → Text/States/accidental_home.json
+```
+
+运行时：
+
+```
+main.tscn (use_scene_flow = true)
+  → SceneDirector 读 Scenes.json
+  → accidental_home：change_scene_to_file(tutorial_home.tscn)
+  → tutorial_home 读取 interactions + states + dialogue
+  → InteractionRunner 执行点击热点、状态匹配、动作
+  → GameState.vars 保存运行值
+```
+
+## 9. 编辑入口对照
+
+| 想改的东西 | 编辑位置 | 写入文件 |
+|---|---|---|
+| 场景、转场、场景关联文件 | 场景管理器 | `Text/Scenes.json` |
+| 物件文本、状态、动作、技能检定 | 「物品」页 | `Text/tutorial_home_interactions.json` |
+| 变量定义、默认值 | 「状态」页 | `Text/States/*.json` / `GlobalStates.json` |
+| 对话台词、选项、检定 | 「对话」页 | 对应对话 JSON |
+| 角色姓名/颜色/技能 | 角色编辑器 / `CoCData` | `Characters.json` / `CoCData.json` |
+
+## 10. 状态修改系统相关入口
+
+开发状态修改系统时，主要动这些地方：
+
+### 数据层
+
+- 变量定义：`Text/States/*.json`、`Text/GlobalStates.json`
+- 交互动作：`tutorial_home_interactions.json` 里的 `states[].actions[]`
+- 对话效果：对话 JSON 里的 `set[]`
+- 统一效果格式：
+
+```json
+["flag", "kele", "set", true]
+["num", "trust", "add", 1]
+["str", "note", "set", "hello"]
+["flag", "kele", "toggle"]
+```
+
+### 运行时
+
+- `Sctipt/GameState.gd`
+  - `apply_effects(effects)`：统一执行状态修改
+  - `apply_state_defaults(scene_id, states_path)`：进入场景时补齐默认值
+  - `_set_var(name, value)`：写入并触发 Debug 日志
+- `Sctipt/SceneInteraction/InteractionRunner.gd`
+  - 物件模式 `_run_next_action()`：执行 `set_flag` 等动作
+  - 图模式 `_apply_effects()`：执行节点级 `set_flag`
+- `Dode/mainpanle.gd`
+  - 对话节点/选项的 `set` 效果也走 `GameState.apply_effects()`
+
+### 编辑器
+
+- 物品页：`addons/dialogue_graph/scene_interaction_panel.gd`
+  - `_build_set_flag_editors()` / `_build_set_flag_editor()`：结构化状态修改动作
+  - 字段：类型（flag/num/str）、变量名、操作（set/add/toggle）、值
+- 状态页：`addons/narrative_editor/SceneWorkspace/StateEditor/StateEditor.gd`
+  - 变量定义、默认值、作用域、引用扫描
+- 条件编辑器：`addons/narrative_editor/Shared/ConditionEditor.gd`
+  - 支持 `flag / num / str / unlocked / skill / stat`
+
+### 验证方式
+
+- 运行时按 `F3`：Debug 打印全部剧情变量
+- `Debug.log_change()`：变量变化时自动打印到 Output
+- 工作区「校验全部」：汇总场景 / 对话 / 物品 / 状态问题
+
+## 11. 当前已知限制
+
+- 物品页的状态修改动作目前只支持 `flag / num / str`，`check` 类型仍需要手写或走技能检定动作。
+- 变量名是手输的，没有从「状态」页变量列表做下拉选择。
+- 状态修改动作没有“条件式修改”（例如只在某条件下才设置），需要放在状态条件里。
+- 状态表（`state_tables`）仍留在交互文件，不在 `Text/States/`。
+- 旧版 `tutorial_home_scene.json` 仍保留，容易和 `tutorial_home_interactions.json` 混淆。
+- 场景/脚本目录尚未整理（`Scene`、`Dode`、`Sctipt`、`Text` 仍是当前结构）。

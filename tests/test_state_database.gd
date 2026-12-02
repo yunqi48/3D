@@ -37,4 +37,11 @@ func run(t) -> void:
 	t.expect_true(reloaded.dirty_global, "全局变量标记未保存")
 	t.expect_true(reloaded.remove_variable("global_flag", "global"), "删除全局变量")
 
+	# 变量重命名
+	t.expect_true(db.rename_variable("trust", "scene", "trust_level"), "重命名变量")
+	t.expect_false(db.has_variable("trust", "scene"), "旧名已移除")
+	t.expect_true(db.has_variable("trust_level", "scene"), "新名可查")
+	t.expect_false(db.rename_variable("trust_level", "scene", "has_chip"), "不能与已有变量重名")
+	t.expect_false(db.rename_variable("trust_level", "scene", "  "), "不能改为空名")
+
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PATH))

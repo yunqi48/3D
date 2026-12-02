@@ -32,6 +32,8 @@ func _ready() -> void:
 		return
 	if use_scene_flow:
 		print("[SceneFlow] 场景流启动失败，回退到 Main._pick_entry()")
+	# 非场景流入口固定从 Bunker 开始，先补齐 Bunker 的状态默认值。
+	GameState.apply_state_defaults("Bunker")
 	panel.call("start_dialogue", _pick_entry())
 
 

@@ -5,6 +5,8 @@ extends Node
 ## 存档：user://save_data.json（JsonHelper 读写，复用现有工具）
 
 const SAVE_PATH := "user://save_data.json"
+const GLOBAL_STATES_PATH := "res://Text/GlobalStates.json"
+const STATES_DIR := "res://Text/States"
 
 const SheetScript = preload("res://Sctipt/CoC/CharacterSheet.gd")
 const DiceScript = preload("res://Sctipt/CoC/CoCDice.gd")
@@ -26,6 +28,43 @@ func _ready() -> void:
 	# 不自动 load_save()：当前没有主菜单，直接读旧档会让分支变量污染新局。
 	# 状态目前只做单向记录（结局），record_ending() 自己会存档。
 	print("[GameState] 存档路径: %s" % ProjectSettings.globalize_path(SAVE_PATH))
+
+
+# ===== 变量默认值 =====
+
+## 用状态定义文件（全局 + 场景）里的 default 补齐 vars。
+## 已经存在的运行值不会被覆盖，所以重复进入场景不会重置剧情进度。
+func apply_state_defaults(scene_id: String, states_path := "") -> void:
+	_merge_state_defaults(GLOBAL_STATES_PATH)
+	var target := states_path.strip_edges()
+	if target.is_empty() and not scene_id.strip_edges().is_empty():
+		target = "%s/%s.json" % [STATES_DIR, _state_file_safe(scene_id)]
+	_merge_state_defaults(target)
+
+
+func _merge_state_defaults(path: String) -> void:
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return
+	var raw = JsonHelper.read_json_file(path)
+	if not (raw is Dictionary):
+		return
+	var variables = raw.get("variables", [])
+	if not (variables is Array):
+		return
+	for item in variables:
+		if not (item is Dictionary):
+			continue
+		var var_name := str(item.get("name", "")).strip_edges()
+		if var_name.is_empty() or vars.has(var_name):
+			continue
+		vars[var_name] = item.get("default", false)
+
+
+func _state_file_safe(id: String) -> String:
+	var out := id.strip_edges()
+	for bad in ["/", "\\", ":", "*", "?", "\"", "<", ">", "|", " "]:
+		out = out.replace(bad, "_")
+	return out if not out.is_empty() else "scene"
 
 
 # ===== 条件求值 =====

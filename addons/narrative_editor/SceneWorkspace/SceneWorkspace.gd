@@ -114,11 +114,11 @@ func _build_ui() -> void:
 	if not _state_editor.is_inside_tree():
 		_state_editor._ready()
 
-	# 各编辑器历史变化时刷新工作区撤销/重做按钮。
+	# 各编辑器历史变化时刷新工作区撤销/重做按钮和未保存提示。
 	if _dialogue_editor.get("undo_redo") != null:
-		_dialogue_editor.undo_redo.version_changed.connect(_update_undo_buttons)
-	_interaction_editor.history_changed.connect(_update_undo_buttons)
-	_state_editor.history_changed.connect(_update_undo_buttons)
+		_dialogue_editor.undo_redo.version_changed.connect(_on_editor_history_changed)
+	_interaction_editor.history_changed.connect(_on_editor_history_changed)
+	_state_editor.history_changed.connect(_on_editor_history_changed)
 
 	_status = Label.new()
 	_status.text = "M6 工作区 · 等待场景上下文"
@@ -296,12 +296,24 @@ func _switch_tab(index: int) -> void:
 
 func _on_tab_changed(index: int) -> void:
 	_active_tab = index
+	_refresh_active_tab_status()
+	_update_undo_buttons()
+
+
+func _on_editor_history_changed() -> void:
+	_update_undo_buttons()
+	_refresh_active_tab_status()
+
+
+## 状态栏显示当前标签页是否还有未保存修改，避免改完没保存就去运行游戏。
+func _refresh_active_tab_status() -> void:
 	if _status == null:
 		return
 	var names := ["对话", "物品", "状态"]
-	var title: String = names[index] if index >= 0 and index < names.size() else "?"
-	_status.text = "当前标签页：%s" % title
-	_update_undo_buttons()
+	var title: String = names[_active_tab] if _active_tab >= 0 and _active_tab < names.size() else "?"
+	var editor = _active_editor()
+	var dirty: bool = editor != null and editor.has_method("has_unsaved_changes") and editor.has_unsaved_changes()
+	_status.text = "当前标签页：%s%s" % [title, "（未保存）" if dirty else ""]
 
 
 func _update_undo_buttons() -> void:

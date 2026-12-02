@@ -82,7 +82,11 @@ func _enter_scene(panel, scene_id: String) -> bool:
 		return false
 	var files = scene.get("files", {})
 	var dialogue_path: String = str(files.get("dialogue", "")).strip_edges() if files is Dictionary else ""
+	var states_path: String = str(files.get("states", "")).strip_edges() if files is Dictionary else ""
 	var entry := str(scene.get("entry_dialogue_id", "")).strip_edges()
+
+	# 进入场景时用状态定义文件的默认值补齐剧情变量。
+	GameState.apply_state_defaults(scene_id, states_path)
 
 	# 有 Godot 场景路径的叙述场景：切换场景，并把入口对话交给新场景。
 	var godot_scene_path := str(scene.get("path", "")).strip_edges()

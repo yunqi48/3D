@@ -134,6 +134,19 @@ func remove_variable(name: String, scope: String) -> bool:
 	return false
 
 
+## 改变量名；不自动改写对话/交互文件里的引用，调用方需要提示用户重新扫描。
+func rename_variable(name: String, scope: String, new_name: String) -> bool:
+	var key := new_name.strip_edges()
+	if key.is_empty() or key == name or has_variable(key, scope):
+		return false
+	var item := variable(name, scope)
+	if item.is_empty():
+		return false
+	item["name"] = key
+	mark_dirty(scope)
+	return true
+
+
 func mark_dirty(scope: String) -> void:
 	if scope == "global":
 		dirty_global = true

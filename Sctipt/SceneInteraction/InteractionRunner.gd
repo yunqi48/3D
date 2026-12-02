@@ -27,6 +27,7 @@ var _call_depth := 0
 var _object_mode := false
 var _object_actions: Array = []
 var _object_index := 0
+var _object_pending_action: Dictionary = {}
 
 
 func setup(interaction_data: Dictionary, ctx: Dictionary) -> void:
@@ -50,6 +51,7 @@ func run(hotspot_id: String) -> bool:
 	_object_mode = false
 	_object_actions = []
 	_object_index = 0
+	_object_pending_action = {}
 	if mode == "object" or (mode.is_empty() and states is Array and not states.is_empty()):
 		_object_mode = true
 		_run_object(hotspot)
@@ -102,6 +104,10 @@ func _run_next_action() -> void:
 			"play_dialogue":
 				play_dialogue.emit(str(action.get("entry", "")))
 				return
+			"skill_check":
+				_object_pending_action = action
+				skill_check.emit(str(action.get("skill", "")), str(action.get("difficulty", "regular")))
+				return
 			"leave_scene":
 				leave_scene.emit()
 				_finish()
@@ -120,7 +126,26 @@ func resume_dialogue() -> void:
 
 
 func resume_check(success: bool) -> void:
+	if _object_mode:
+		_resume_object_check(success)
+		return
 	_resume("success" if success else "failure")
+
+
+## 物件状态里的 skill_check 动作：把 success/failure 分支插回动作列表继续执行。
+func _resume_object_check(success: bool) -> void:
+	var action := _object_pending_action
+	_object_pending_action = {}
+	if action.is_empty():
+		return
+	var branch = action.get("success" if success else "failure", [])
+	var kept: Array = _object_actions.slice(0, _object_index)
+	if branch is Array:
+		kept.append_array(branch)
+	if _object_index + 1 < _object_actions.size():
+		kept.append_array(_object_actions.slice(_object_index + 1))
+	_object_actions = kept
+	_run_next_action()
 
 
 func _resume(pin: String) -> void:
@@ -188,6 +213,7 @@ func _finish() -> void:
 	_object_mode = false
 	_object_actions = []
 	_object_index = 0
+	_object_pending_action = {}
 	finished.emit()
 
 

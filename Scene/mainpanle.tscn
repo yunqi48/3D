@@ -5,6 +5,18 @@
 [sub_resource type="LabelSettings" id="LabelSettings_iitrw"]
 font_size = 24
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialogue"]
+bg_color = Color(0.05, 0.05, 0.06, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.35, 0.33, 0.3, 0.75)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
 [node name="Mainpanle" type="Control" unique_id=1700195604]
 layout_mode = 3
 anchors_preset = 15
@@ -15,35 +27,61 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_mub7c")
 
-[node name="SpeakText" type="RichTextLabel" parent="." unique_id=644751421]
+[node name="DialogueBox" type="PanelContainer" parent="."]
 layout_mode = 0
-offset_left = 380.0
-offset_top = 545.0
-offset_right = 812.0
-offset_bottom = 611.0
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -430.0
+offset_top = -200.0
+offset_right = 430.0
+offset_bottom = -30.0
+grow_horizontal = 2
+grow_vertical = 0
 mouse_filter = 2
-bbcode_enabled = true
-scroll_active = false
-vertical_alignment = 1
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialogue")
 
-[node name="SpeakerText" type="Label" parent="." unique_id=1158145735]
-layout_mode = 0
-offset_left = 183.0
-offset_top = 549.0
-offset_right = 360.0
-offset_bottom = 603.0
+[node name="Margin" type="MarginContainer" parent="DialogueBox"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="DialogueBox/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ChoiceBox" type="VBoxContainer" parent="DialogueBox/Margin/VBox" unique_id=2026082199]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Line" type="HBoxContainer" parent="DialogueBox/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="SpeakerText" type="Label" parent="DialogueBox/Margin/VBox/Line" unique_id=1158145735]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+size_flags_vertical = 4
 label_settings = SubResource("LabelSettings_iitrw")
+text = "说话人"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ChoiceBox" type="VBoxContainer" parent="." unique_id=2026082199]
-visible = false
-layout_mode = 0
-offset_left = 380.0
-offset_top = 470.0
-offset_right = 812.0
-offset_bottom = 545.0
-theme_override_constants/separation = 8
+[node name="SpeakText" type="RichTextLabel" parent="DialogueBox/Margin/VBox/Line" unique_id=644751421]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+mouse_filter = 2
+bbcode_enabled = true
+text = "（对话文本预览，运行时会替换）"
+scroll_active = false
+autowrap_mode = 3
+vertical_alignment = 1
 
 [node name="EndingBanner" type="Control" parent="." unique_id=2155501001]
 visible = false

@@ -12,7 +12,11 @@ const CONDITION_EDITOR := preload("res://addons/narrative_editor/Shared/Conditio
 const JSON_SERVICE := preload("res://addons/narrative_editor/Core/JsonService.gd")
 const HISTORY := preload("res://addons/narrative_editor/Core/HistoryManager.gd")
 const VALIDATOR := preload("res://addons/narrative_editor/Core/InteractionValidator.gd")
+const COC_DATA := preload("res://Sctipt/CoC/CoCData.gd")
 const DEFAULT_PATH := "res://Text/tutorial_home_interactions.json"
+const SKILL_CHECK_DIFFICULTIES := [["regular", "常规"], ["hard", "困难"], ["extreme", "极难"]]
+const SET_FLAG_KINDS := ["flag", "num", "str"]
+const SET_FLAG_OPS := {"flag": ["set", "toggle"], "num": ["set", "add"], "str": ["set"]}
 
 const NODE_TYPES := [
 	"hotspot_event", "show_text", "get_state_text", "branch", "skill_check",
@@ -326,6 +330,11 @@ func _refresh_card() -> void:
 	_card_states.text = "状态：\n" + "\n".join(lines)
 
 
+func _runtime_text_note(hs: Dictionary) -> String:
+	var fallback := str(hs.get("content", hs.get("description", "")))
+	return "运行时点击：先按下方物件状态从上到下匹配；没有状态或都不匹配时，显示「内容」：%s" % fallback
+
+
 func _load_graph() -> void:
 	for child in _graph_edit.get_children():
 		if child is GraphNode:
@@ -406,6 +415,11 @@ func open_file(path: String) -> void:
 		_open_empty()
 	else:
 		_load(target)
+
+
+## 工作区统一保存入口，与对话/状态编辑器保持一致。
+func save_file() -> bool:
+	return _save()
 
 
 func reload() -> void:
@@ -673,8 +687,39 @@ func _build_object_inspector() -> void:
 	_text_field("描述（观察/悬停）", str(hs.get("description", "")), func(v: String) -> void:
 		hs["description"] = v
 		_refresh_card())
+	var runtime_note := Label.new()
+	runtime_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	runtime_note.add_theme_color_override("font_color", Color("9a948a"))
 	_text_field("内容（点击后正文）", str(hs.get("content", "")), func(v: String) -> void:
 		hs["content"] = v
+		runtime_note.text = _runtime_text_note(hs)
+		_refresh_card())
+	runtime_note.text = _runtime_text_note(hs)
+	_inspector.add_child(runtime_note)
+
+	# 技能解锁：与运行时 tutorial_home.gd 的 requires_skill / initially_hidden / unlocked_text 对应。
+	_line_field("需要技能", str(hs.get("requires_skill", "")), func(v: String) -> void:
+		var skill := v.strip_edges()
+		if skill.is_empty():
+			hs.erase("requires_skill")
+		else:
+			hs["requires_skill"] = skill
+		_refresh_card())
+	var hidden_row := HBoxContainer.new()
+	var hidden_label := Label.new()
+	hidden_label.text = "技能成功前隐藏"
+	hidden_label.custom_minimum_size = Vector2(110, 0)
+	hidden_label.tooltip_text = "勾选后，玩家通过主动检定（需要技能）成功前不显示该物件。"
+	hidden_row.add_child(hidden_label)
+	var hidden_check := CheckBox.new()
+	hidden_check.button_pressed = bool(hs.get("initially_hidden", false))
+	hidden_check.toggled.connect(func(on: bool) -> void:
+		hs["initially_hidden"] = on
+		_mark_changed())
+	hidden_row.add_child(hidden_check)
+	_inspector.add_child(hidden_row)
+	_line_field("解锁后按钮文字", str(hs.get("unlocked_text", "")), func(v: String) -> void:
+		hs["unlocked_text"] = v
 		_refresh_card())
 
 	var states: Array = hs.get("states", [])
@@ -682,44 +727,107 @@ func _build_object_inspector() -> void:
 		states = []
 		hs["states"] = states
 	var header := Label.new()
-	header.text = "状态（从上到下匹配）"
+	header.text = "物件状态（点击物件时从上到下匹配；底部状态表仅供交互图节点使用）"
 	_inspector.add_child(header)
 
 	for i in states.size():
 		var row: Dictionary = states[i]
+		# 每个状态包进独立面板，删除时整块移除，避免看起来只删掉了标题行。
+		var block := PanelContainer.new()
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("26292d")
+		style.border_color = Color("3d4249")
+		style.set_border_width_all(1)
+		style.content_margin_left = 8
+		style.content_margin_right = 8
+		style.content_margin_top = 6
+		style.content_margin_bottom = 6
+		block.add_theme_stylebox_override("panel", style)
+		_inspector.add_child(block)
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 4)
+		block.add_child(box)
+
+		var head := HBoxContainer.new()
+		box.add_child(head)
 		var row_label := Label.new()
 		row_label.text = "— 状态 %d —" % (i + 1)
-		_inspector.add_child(row_label)
+		row_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(row_label)
+		var del := Button.new()
+		del.text = "删除状态"
+		del.tooltip_text = "删除整个状态：条件、文本、动作和技能检定一起移除。"
+		del.pressed.connect(func() -> void:
+			states.remove_at(i)
+			_build_object_inspector()
+			_refresh_card()
+			_mark_changed())
+		head.add_child(del)
+
 		var is_default := row.has("default")
 		if is_default:
 			var default_edit := LineEdit.new()
 			default_edit.text = "default"
 			default_edit.editable = false
-			_inspector.add_child(default_edit)
+			box.add_child(default_edit)
 		else:
 			var cond_editor := CONDITION_EDITOR.new()
 			cond_editor.setup(row.get("if", []))
 			cond_editor.changed.connect(func(conds: Array) -> void:
 				row["if"] = conds
 				_mark_changed())
-			_inspector.add_child(cond_editor)
+			box.add_child(cond_editor)
 		var value_text := str(row.get("default", "")) if is_default else str(row.get("text", ""))
-		_text_field("文本", value_text, func(v: String) -> void:
+		var on_text := func(v: String) -> void:
 			if is_default:
 				row["default"] = v
 			else:
 				row["text"] = v
-			_refresh_card())
-		_text_field("动作 JSON", JSON.stringify(row.get("actions", [])), func(v: String) -> void:
-			_set_state_actions(row, v))
-		var del := Button.new()
-		del.text = "删除状态"
-		del.pressed.connect(func() -> void:
-			states.remove_at(i)
+			_refresh_card()
+		_text_field("文本", value_text, on_text, box)
+		var on_actions := func(v: String) -> void:
+			_set_state_actions(row, v)
+		var actions_edit := _text_field("动作 JSON", JSON.stringify(row.get("actions", [])), on_actions, box)
+		_build_skill_check_editors(row, actions_edit, box)
+		_build_set_flag_editors(row, actions_edit, box)
+		var add_set := Button.new()
+		add_set.text = "＋ 追加状态修改动作"
+		add_set.tooltip_text = "向该状态的动作列表追加一次变量修改，然后用下方的类型/变量/操作/值设置。"
+		add_set.pressed.connect(func() -> void:
+			var actions: Array = row.get("actions", [])
+			if not (actions is Array):
+				actions = []
+			actions.append({
+				"type": "set_flag",
+				"kind": "flag",
+				"name": "",
+				"op": "set",
+				"value": false,
+			})
+			row["actions"] = actions
 			_build_object_inspector()
 			_refresh_card()
 			_mark_changed())
-		_inspector.add_child(del)
+		box.add_child(add_set)
+		var add_check := Button.new()
+		add_check.text = "＋ 追加技能检定动作"
+		add_check.tooltip_text = "向该状态的动作列表追加一次技能检定，然后用下方的技能下拉选择具体技能。"
+		add_check.pressed.connect(func() -> void:
+			var actions: Array = row.get("actions", [])
+			if not (actions is Array):
+				actions = []
+			actions.append({
+				"type": "skill_check",
+				"skill": "侦查",
+				"difficulty": "regular",
+				"success": [],
+				"failure": [],
+			})
+			row["actions"] = actions
+			_build_object_inspector()
+			_refresh_card()
+			_mark_changed())
+		box.add_child(add_check)
 
 	var add := Button.new()
 	add.text = "＋ 状态"
@@ -731,10 +839,302 @@ func _build_object_inspector() -> void:
 	_inspector.add_child(add)
 
 	var hint := Label.new()
-	hint.text = "动作示例：\n[{\"type\":\"play_dialogue\",\"entry\":\"...\"}]\n[{\"type\":\"set_flag\",\"kind\":\"flag\",\"name\":\"x\",\"op\":\"set\",\"value\":true}]\n[{\"type\":\"unlock_hotspot\",\"hotspot\":\"drawer\"}]\n[{\"type\":\"leave_scene\"}]"
+	hint.text = "动作示例：\n[{\"type\":\"play_dialogue\",\"entry\":\"...\"}]\n[{\"type\":\"set_flag\",\"kind\":\"flag\",\"name\":\"x\",\"op\":\"set\",\"value\":true}]\n[{\"type\":\"unlock_hotspot\",\"hotspot\":\"drawer\"}]\n[{\"type\":\"skill_check\",\"skill\":\"侦查\",\"difficulty\":\"regular\",\"success\":[...],\"failure\":[...]}]\n[{\"type\":\"leave_scene\"}]\n\n条件里的 flag/num/str 变量名需要先在「状态」标签页定义（或用「导入缺失变量」），否则运行时会当作不存在。"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", Color("9a948a"))
 	_inspector.add_child(hint)
+
+
+## 为状态动作里的每个 skill_check 生成技能/难度下拉，避免手写 JSON。
+func _build_skill_check_editors(row: Dictionary, actions_edit: TextEdit, parent: Control = null) -> void:
+	var host: Control = parent if parent != null else _inspector
+	var actions = row.get("actions", [])
+	if not (actions is Array):
+		return
+	for i in actions.size():
+		var action = actions[i]
+		if not (action is Dictionary) or str(action.get("type", "")) != "skill_check":
+			continue
+		_build_skill_check_editor(row, i, action, actions_edit, host)
+
+
+func _build_skill_check_editor(row: Dictionary, index: int, action: Dictionary, actions_edit: TextEdit, host: Control) -> void:
+	var box := VBoxContainer.new()
+	host.add_child(box)
+	var title := Label.new()
+	title.text = "技能检定（动作 %d）" % (index + 1)
+	title.add_theme_color_override("font_color", Color("d9c27a"))
+	box.add_child(title)
+
+	var skill_row := HBoxContainer.new()
+	box.add_child(skill_row)
+	var skill_label := Label.new()
+	skill_label.text = "技能"
+	skill_label.custom_minimum_size = Vector2(110, 0)
+	skill_row.add_child(skill_label)
+	var skill_opt := OptionButton.new()
+	skill_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var skills := _skill_options()
+	var current_skill := str(action.get("skill", "侦查"))
+	var skill_index := skills.find(current_skill)
+	if skill_index < 0:
+		skills.append(current_skill)
+		skill_index = skills.size() - 1
+	for skill in skills:
+		skill_opt.add_item(str(skill))
+	skill_opt.select(maxi(skill_index, 0))
+	skill_opt.item_selected.connect(func(idx: int) -> void:
+		_update_skill_check(row, index, "skill", skill_opt.get_item_text(idx), actions_edit))
+	skill_row.add_child(skill_opt)
+
+	var diff_row := HBoxContainer.new()
+	box.add_child(diff_row)
+	var diff_label := Label.new()
+	diff_label.text = "难度"
+	diff_label.custom_minimum_size = Vector2(110, 0)
+	diff_row.add_child(diff_label)
+	var diff_opt := OptionButton.new()
+	diff_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var current_diff := str(action.get("difficulty", "regular"))
+	var diff_index := 0
+	for di in SKILL_CHECK_DIFFICULTIES.size():
+		diff_opt.add_item(SKILL_CHECK_DIFFICULTIES[di][1], di)
+		if SKILL_CHECK_DIFFICULTIES[di][0] == current_diff:
+			diff_index = di
+	diff_opt.select(diff_index)
+	diff_opt.item_selected.connect(func(idx: int) -> void:
+		_update_skill_check(row, index, "difficulty", SKILL_CHECK_DIFFICULTIES[idx][0], actions_edit))
+	diff_row.add_child(diff_opt)
+
+	_json_action_array_field(box, "成功时动作 JSON", action.get("success", []), func(value: Array) -> void:
+		_update_skill_check(row, index, "success", value, actions_edit))
+	_json_action_array_field(box, "失败时动作 JSON", action.get("failure", []), func(value: Array) -> void:
+		_update_skill_check(row, index, "failure", value, actions_edit))
+
+	var hint := Label.new()
+	hint.text = "成功 / 失败动作留空时，检定结束后只继续执行状态里剩下的动作。"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", Color("9a948a"))
+	box.add_child(hint)
+
+	var del := Button.new()
+	del.text = "删除此技能检定"
+	del.pressed.connect(func() -> void:
+		var actions = row.get("actions", [])
+		if actions is Array and index < actions.size() and actions[index] is Dictionary and str(actions[index].get("type", "")) == "skill_check":
+			actions.remove_at(index)
+			_sync_actions_text(actions, actions_edit)
+			_mark_changed()
+		_build_object_inspector())
+	box.add_child(del)
+
+
+## 下拉框修改：优先改当前数组里的同一位置，手动改过 JSON 时重建 Inspector 重新同步。
+func _update_skill_check(row: Dictionary, index: int, key: String, value, actions_edit: TextEdit) -> void:
+	var actions = row.get("actions", [])
+	if actions is Array and index < actions.size():
+		var target = actions[index]
+		if target is Dictionary and str(target.get("type", "")) == "skill_check":
+			target[key] = value
+			_sync_actions_text(actions, actions_edit)
+			_mark_changed()
+			return
+	# 手动改过 JSON 后位置可能变化：重建 UI 重新同步，避免覆盖手动修改。
+	_build_object_inspector()
+
+
+func _json_action_array_field(parent: Control, label_text: String, value, on_commit: Callable) -> void:
+	var label := Label.new()
+	label.text = label_text
+	parent.add_child(label)
+	var edit := TextEdit.new()
+	edit.text = JSON.stringify(value if value is Array else [])
+	edit.custom_minimum_size = Vector2(0, 64)
+	edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	edit.text_changed.connect(func() -> void:
+		var parsed = JSON.parse_string(edit.text)
+		if parsed is Array:
+			on_commit.call(parsed)
+		else:
+			_status.text = label_text + " 必须是 JSON 数组")
+	parent.add_child(edit)
+
+
+func _sync_actions_text(actions: Array, actions_edit: TextEdit) -> void:
+	actions_edit.set_block_signals(true)
+	actions_edit.text = JSON.stringify(actions)
+	actions_edit.set_block_signals(false)
+
+
+func _skill_options() -> Array:
+	var skills: Array = []
+	for key in COC_DATA.skills().keys():
+		skills.append(str(key))
+	skills.sort()
+	if skills.is_empty():
+		skills = ["侦查", "聆听"]
+	return skills
+
+
+## 为动作里的每个 set_flag 生成类型/变量/操作/值控件，避免手写 JSON。
+func _build_set_flag_editors(row: Dictionary, actions_edit: TextEdit, parent: Control = null) -> void:
+	var host: Control = parent if parent != null else _inspector
+	var actions = row.get("actions", [])
+	if not (actions is Array):
+		return
+	for i in actions.size():
+		var action = actions[i]
+		if not (action is Dictionary) or str(action.get("type", "")) != "set_flag":
+			continue
+		if not SET_FLAG_KINDS.has(str(action.get("kind", "flag"))):
+			continue
+		_build_set_flag_editor(row, i, action, actions_edit, host)
+
+
+func _build_set_flag_editor(row: Dictionary, index: int, action: Dictionary, actions_edit: TextEdit, host: Control) -> void:
+	var box := VBoxContainer.new()
+	host.add_child(box)
+	var title := Label.new()
+	title.text = "状态修改（动作 %d）" % (index + 1)
+	title.add_theme_color_override("font_color", Color("8fd8a8"))
+	box.add_child(title)
+
+	var kind := str(action.get("kind", "flag"))
+	if not SET_FLAG_KINDS.has(kind):
+		kind = "flag"
+
+	var kind_row := HBoxContainer.new()
+	box.add_child(kind_row)
+	var kind_label := Label.new()
+	kind_label.text = "类型"
+	kind_label.custom_minimum_size = Vector2(110, 0)
+	kind_row.add_child(kind_label)
+	var kind_opt := OptionButton.new()
+	kind_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for k in SET_FLAG_KINDS:
+		kind_opt.add_item(k)
+	kind_opt.select(maxi(0, SET_FLAG_KINDS.find(kind)))
+	kind_opt.item_selected.connect(func(idx: int) -> void:
+		var new_kind: String = SET_FLAG_KINDS[idx]
+		action["kind"] = new_kind
+		action["op"] = "set"
+		action["value"] = _set_flag_default_value(new_kind)
+		_mark_changed()
+		_build_object_inspector())
+	kind_row.add_child(kind_opt)
+
+	var name_row := HBoxContainer.new()
+	box.add_child(name_row)
+	var name_label := Label.new()
+	name_label.text = "变量名"
+	name_label.custom_minimum_size = Vector2(110, 0)
+	name_row.add_child(name_label)
+	var name_edit := LineEdit.new()
+	name_edit.text = str(action.get("name", ""))
+	name_edit.placeholder_text = "例如 kele"
+	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_edit.text_changed.connect(func(t: String) -> void:
+		_update_set_flag(row, index, "name", t.strip_edges(), actions_edit))
+	name_row.add_child(name_edit)
+
+	var op := str(action.get("op", "set"))
+	var ops: Array = SET_FLAG_OPS.get(kind, ["set"])
+	if not ops.has(op):
+		op = ops[0]
+	var op_row := HBoxContainer.new()
+	box.add_child(op_row)
+	var op_label := Label.new()
+	op_label.text = "操作"
+	op_label.custom_minimum_size = Vector2(110, 0)
+	op_row.add_child(op_label)
+	var op_opt := OptionButton.new()
+	op_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for o in ops:
+		op_opt.add_item(str(o))
+	op_opt.select(maxi(0, ops.find(op)))
+	op_opt.item_selected.connect(func(idx: int) -> void:
+		action["op"] = ops[idx]
+		_mark_changed()
+		_build_object_inspector())
+	op_row.add_child(op_opt)
+
+	var value_row := HBoxContainer.new()
+	box.add_child(value_row)
+	var value_label := Label.new()
+	value_label.text = "值"
+	value_label.custom_minimum_size = Vector2(110, 0)
+	value_row.add_child(value_label)
+	if kind == "flag":
+		var check := CheckBox.new()
+		check.button_pressed = bool(action.get("value", false))
+		check.disabled = op == "toggle"
+		check.tooltip_text = "toggle 操作会取反，不需要设置值。"
+		check.toggled.connect(func(on: bool) -> void:
+			_update_set_flag(row, index, "value", on, actions_edit))
+		value_row.add_child(check)
+	else:
+		var value_edit := LineEdit.new()
+		value_edit.text = str(action.get("value", ""))
+		value_edit.placeholder_text = "0" if kind == "num" else "文本"
+		value_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value_edit.text_changed.connect(func(t: String) -> void:
+			var parsed = _parse_set_flag_value(kind, t)
+			if parsed != null:
+				_update_set_flag(row, index, "value", parsed, actions_edit)
+			else:
+				_status.text = "值必须是数字")
+		value_row.add_child(value_edit)
+
+	var hint := Label.new()
+	hint.text = "运行时直接修改 GameState.vars；flag 的 toggle 不需要值。"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", Color("9a948a"))
+	box.add_child(hint)
+
+	var del := Button.new()
+	del.text = "删除此状态修改"
+	del.pressed.connect(func() -> void:
+		var actions = row.get("actions", [])
+		if actions is Array and index < actions.size() and actions[index] is Dictionary and str(actions[index].get("type", "")) == "set_flag":
+			actions.remove_at(index)
+			_sync_actions_text(actions, actions_edit)
+			_mark_changed()
+		_build_object_inspector())
+	box.add_child(del)
+
+
+func _update_set_flag(row: Dictionary, index: int, key: String, value, actions_edit: TextEdit) -> void:
+	var actions = row.get("actions", [])
+	if actions is Array and index < actions.size():
+		var target = actions[index]
+		if target is Dictionary and str(target.get("type", "")) == "set_flag":
+			target[key] = value
+			_sync_actions_text(actions, actions_edit)
+			_mark_changed()
+			return
+	# 手动改过 JSON 后位置可能变化：重建 UI 重新同步。
+	_build_object_inspector()
+
+
+func _set_flag_default_value(kind: String):
+	match kind:
+		"flag":
+			return false
+		"num":
+			return 0
+		_:
+			return ""
+
+
+func _parse_set_flag_value(kind: String, text: String):
+	var t := text.strip_edges()
+	if kind == "num":
+		if t.is_valid_int():
+			return int(t)
+		if t.is_valid_float():
+			return t.to_float()
+		return null
+	return text
 
 
 func _set_state_if(row: Dictionary, text: String) -> void:
@@ -787,7 +1187,8 @@ func _table_field(label_text: String, node: Dictionary) -> void:
 	_inspector.add_child(row)
 
 
-func _line_field(label_text: String, value: String, on_change: Callable) -> void:
+func _line_field(label_text: String, value: String, on_change: Callable, parent: Control = null) -> void:
+	var host: Control = parent if parent != null else _inspector
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = label_text
@@ -800,13 +1201,14 @@ func _line_field(label_text: String, value: String, on_change: Callable) -> void
 		on_change.call(t)
 		_mark_changed())
 	row.add_child(edit)
-	_inspector.add_child(row)
+	host.add_child(row)
 
 
-func _text_field(label_text: String, value: String, on_change: Callable) -> void:
+func _text_field(label_text: String, value: String, on_change: Callable, parent: Control = null) -> TextEdit:
+	var host: Control = parent if parent != null else _inspector
 	var label := Label.new()
 	label.text = label_text
-	_inspector.add_child(label)
+	host.add_child(label)
 	var edit := TextEdit.new()
 	edit.text = value
 	edit.custom_minimum_size = Vector2(0, 90)
@@ -814,7 +1216,8 @@ func _text_field(label_text: String, value: String, on_change: Callable) -> void
 	edit.text_changed.connect(func() -> void:
 		on_change.call(edit.text)
 		_mark_changed())
-	_inspector.add_child(edit)
+	host.add_child(edit)
+	return edit
 
 
 func _set_field(node: Dictionary, key: String, value) -> void:

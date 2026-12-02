@@ -89,6 +89,17 @@ func run(t) -> void:
 					{"default": true, "text": "默认文本"},
 				],
 			},
+			"object_check": {
+				"mode": "object",
+				"states": [
+					{"default": true, "text": "检定", "actions": [
+						{"type": "skill_check", "skill": "侦查", "difficulty": "regular",
+							"success": [{"type": "set_flag", "kind": "flag", "name": "check_ok", "op": "set", "value": true}],
+							"failure": [{"type": "set_flag", "kind": "flag", "name": "check_bad", "op": "set", "value": true}]},
+						{"type": "set_flag", "kind": "flag", "name": "after_check", "op": "set", "value": true},
+					]},
+				],
+			},
 			"func": {"graph": {
 				"nodes": [
 					{"id": "evt", "type": "hotspot_event"},
@@ -131,7 +142,8 @@ func run(t) -> void:
 	t.expect(finished.size(), 1, "对话后继续执行流")
 
 	texts.clear()
-	runner.skill_check.connect(func(_skill: String, _difficulty: String) -> void: runner.resume_check(true))
+	var check_result := {"success": true}
+	runner.skill_check.connect(func(_skill: String, _difficulty: String) -> void: runner.resume_check(bool(check_result["success"])))
 	runner.run("check")
 	t.expect(texts, ["成功"], "检定成功走 success")
 
@@ -146,6 +158,27 @@ func run(t) -> void:
 	t.expect(texts, ["对象文本"], "物件模式状态文本")
 	t.expect(finished.size(), 1, "物件动作完成后结束")
 	t.expect_true(bool(GameState.vars.get("object_after", false)), "物件动作设置状态")
+
+	# 物件状态里的 skill_check 动作：成功/失败分支上的动作会继续执行。
+	for key in ["check_ok", "check_bad", "after_check"]:
+		GameState.vars.erase(key)
+	check_result["success"] = true
+	texts.clear()
+	finished.clear()
+	t.expect_true(runner.run("object_check"), "物件 skill_check 可执行")
+	t.expect_true(bool(GameState.vars.get("check_ok", false)), "物件检定成功分支")
+	t.expect_false(bool(GameState.vars.get("check_bad", false)), "成功时不走失败分支")
+	t.expect_true(bool(GameState.vars.get("after_check", false)), "检定后继续执行后续动作")
+	t.expect(finished.size(), 1, "物件检定后结束")
+
+	for key in ["check_ok", "check_bad", "after_check"]:
+		GameState.vars.erase(key)
+	check_result["success"] = false
+	finished.clear()
+	runner.run("object_check")
+	t.expect_true(bool(GameState.vars.get("check_bad", false)), "物件检定失败分支")
+	t.expect_false(bool(GameState.vars.get("check_ok", false)), "失败时不走成功分支")
+	t.expect_true(bool(GameState.vars.get("after_check", false)), "失败后继续执行后续动作")
 
 	if not runner.is_queued_for_deletion():
 		runner.free()
