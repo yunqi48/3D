@@ -3,7 +3,7 @@
 > 日期：2026-12-03
 > 范围：`SceneDirector`、`tutorial_home`、`Main`、`InteractionRunner`、`mainpanle`、`Scenes.json`、门交互配置
 > 目标：为 P0 审查、P1 数据模型、P2 TransitionController 提供落地依据；对话编辑器作为第一优先配置入口。
-> 状态：P1 / P2 / P3 已实现（2026-12-03，见 `docs/plans/2026-12-03-transition-system.md`）；P4 门迁移仍待做。
+> 状态：P1 / P2 / P3 / P4 已实现（2026-12-03，见 `docs/plans/2026-12-03-transition-system.md`）；P5-P7 仍待做。
 
 ---
 
@@ -293,11 +293,13 @@ func request(transition_id: String, source: Node = null) -> Dictionary
 - `mainpanle` 在节点播完/选项选择后调用 controller；
 - 测试：成功跳转、条件不满足、目标不存在、无转场配置。
 
-### P4：迁移门（仍待做）
+### P4：迁移门（已实现）
 
-- `door` 的 `leave_scene` 改为 `change_transition` + `leave_home`；
-- `tutorial_home._leave_home` 改为监听 controller 信号；
-- 验证原有门流程。
+- `door` 的 `leave_scene` 改为 `change_transition` + `leave_home`（物件动作与图节点都已迁移）；
+- `tutorial_home._run_transition()` 保留淡出/过渡文字表现，然后调用
+  `TransitionController.request()` 解析目标文件/入口（不再使用 `_story_path()` / `Accidental.001` 硬编码）；
+- 旧 `leave_scene` 仍兼容，场景脚本会把它视为 `leave_home`；
+- 已验证门流程：`leave_home` 加载 `Accidental discharge of firearms.json` 并从 `Accidental.001` 开始。
 
 ### P5：scene / both
 

@@ -78,7 +78,7 @@ __start__ → accidental_home → Accidental → __end__
   "target_type": "chapter",
   "target_scene_path": "",
   "entry_dialogue_id": "",
-  "transition_text": "你抓起钥匙，推开门。闷热的夜风扑面而来。",
+  "transition_text": "你抓起钥匙，推开门。闷热的夜风扑面而来，远处传来一声闷雷。",
   "if": []
 }
 ```
@@ -100,7 +100,7 @@ __start__ → accidental_home → Accidental → __end__
 | `hotspots` | 热点（物件）定义 |
 | `functions` | 交互图函数（当前只有 `describe`） |
 | `state_tables` | 交互图节点用的状态表（条件 → 文本） |
-| `meta` | 室内对话路径、出门剧情路径、目标、提示、检定奖励等 |
+| `meta` | 室内对话路径、目标、提示、检定奖励等（`story_path` / `door_transition_text` 为兼容字段，运行时以 `Scenes.json` 的 `leave_home` 为准） |
 
 `hotspots` 当前 9 个：`window / coat / shoe / sofa / table / desk / drawer / machine / door`。
 每个热点包含：
@@ -144,7 +144,8 @@ __start__ → accidental_home → Accidental → __end__
 | `unlock_hotspot` | `hotspot` | 显示/解锁热点 |
 | `play_dialogue` | `entry` | 播放对话，等待对话结束 |
 | `skill_check` | `skill` / `difficulty` / `success` / `failure` | 掷检定，按结果执行分支动作 |
-| `leave_scene` | — | 离开场景 |
+| `change_transition` | `transition_id` | 交给 `TransitionController` 执行转场（门使用 `leave_home`） |
+| `leave_scene` | — | 旧接口，仍兼容；新数据请用 `change_transition` |
 
 `set_flag` 的 `kind`：
 
@@ -155,7 +156,10 @@ __start__ → accidental_home → Accidental → __end__
 ### 交互图模式（`mode: "graph"`）
 
 热点走 `graph.nodes / graph.edges`，执行流走 `exec` 引脚，数据引脚按拉取求值。
-图节点可用 `show_text`、`get_state_text`、`branch`、`skill_check`、`play_dialogue`、`set_flag`、`unlock_hotspot`、`leave_scene`、`end`、`function_call`、`literal`。
+图节点可用 `show_text`、`get_state_text`、`branch`、`skill_check`、`play_dialogue`、`set_flag`、`unlock_hotspot`、`change_transition`、`leave_scene`、`end`、`function_call`、`literal`。
+
+`change_transition` 节点/动作只填 `transition_id`，目标场景、入口、过渡文字都在
+`Text/Scenes.json` 的转场里配置。
 
 ### 当前数据注意点
 
@@ -206,7 +210,7 @@ __start__ → accidental_home → Accidental → __end__
 |---|---|---|---|
 | `Text/Text.json` | 63 | Bunker 主线 | 主场景 `Mainpanle`、`Main.gd` |
 | `Text/Accidental home.json` | 6 | 教程室内对话 | `tutorial_home.gd` 的 `home_dialogue_path` |
-| `Text/Accidental discharge of firearms.json` | 3 | 出门后剧情 | `tutorial_home.gd` 的 `story_path`；`Scenes.json` 的 `Accidental` 场景 |
+| `Text/Accidental discharge of firearms.json` | 3 | 出门后剧情 | `Scenes.json` 的 `Accidental` 场景（门转场 `leave_home` 经 `TransitionController` 进入） |
 | `Text/DialogueTemplate.json` | 5 | 模板示例 | 当前未被运行时引用 |
 | `Text/DialogueChecksDemo.json` | 7 | 检定演示 | 仅 `tests/test_coc_dialogue.gd` |
 
@@ -352,6 +356,7 @@ main.tscn (use_scene_flow = true)
 - `Sctipt/SceneInteraction/InteractionRunner.gd`
   - 物件模式 `_run_next_action()`：执行 `set_flag` 等动作
   - 图模式 `_apply_effects()`：执行节点级 `set_flag`
+  - `change_transition` 动作/节点：发出 `change_transition(transition_id)` 并结束，由场景脚本转交 `TransitionController`
 - `Sctipt/Transition/TransitionController.gd`（autoload）
   - `reload(path)`：读取 `Text/Scenes.json`，建立 `scenes` / `transitions` 索引
   - `request(transition_id, panel)`：查转场 → 检查 `if` → 解析目标场景/入口 →
@@ -372,6 +377,8 @@ main.tscn (use_scene_flow = true)
 	下一次点击才显示新状态文本（例如书桌第一次显示“有可乐”，第二次显示“一张桌子”）
   - 监听对话面板的 `dialogue_paused` / `dialogue_resumed`：等待状态时解锁场景操作，
 	恢复后重新锁定
+  - 门的 `change_transition`：`_run_transition()` 负责淡出/过渡文字，然后调用
+	`TransitionController.request()` 加载目标章节并淡入；目标不再写死在脚本里
 
 ### 编辑器
 
