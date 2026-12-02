@@ -1,0 +1,119 @@
+extends Node
+
+## 统一转场入口。第一版只执行 target_type = chapter。
+## 场景索引复用 Text/Scenes.json；旧转场没有 transition_id 时用 from->to 回退。
+
+signal transition_started(transition_id: String)
+signal transition_finished(transition_id: String)
+signal transition_failed(transition_id: String, reason: String)
+
+const DEFAULT_SCENES := "res://Text/Scenes.json"
+
+@export_file("*.json") var scenes_path := DEFAULT_SCENES
+
+var data: Dictionary = {}
+var scenes: Dictionary = {}
+var transitions: Dictionary = {}
+var _transitioning := false
+
+
+func _ready() -> void:
+	reload()
+
+
+func reload(path := "") -> bool:
+	var target := path if not path.is_empty() else scenes_path
+	scenes_path = target
+	var raw = JsonHelper.read_json_file(target)
+	if not (raw is Dictionary):
+		return false
+	data = raw
+	scenes.clear()
+	transitions.clear()
+	var scene_list = data.get("scenes", [])
+	if scene_list is Array:
+		for item in scene_list:
+			if item is Dictionary:
+				var id := str(item.get("scene_id", ""))
+				if not id.is_empty():
+					scenes[id] = item
+	var transition_list = data.get("transitions", [])
+	if transition_list is Array:
+		for item in transition_list:
+			if item is Dictionary:
+				var id := fallback_id(item)
+				if not id.is_empty():
+					transitions[id] = item
+	return true
+
+
+static func fallback_id(t: Dictionary) -> String:
+	var id := str(t.get("transition_id", "")).strip_edges()
+	if not id.is_empty():
+		return id
+	var from_id := str(t.get("from", "")).strip_edges()
+	var to_id := str(t.get("to", "")).strip_edges()
+	if from_id.is_empty() or to_id.is_empty():
+		return ""
+	return "%s->%s" % [from_id, to_id]
+
+
+func transition_exists(id: String) -> bool:
+	return transitions.has(id)
+
+
+func get_transition(id: String) -> Dictionary:
+	return transitions.get(id, {})
+
+
+## 返回 {ok, transition_id, scene_id, error}
+func request(id: String, panel = null) -> Dictionary:
+	if _transitioning:
+		return _fail(id, "busy")
+	var tr: Dictionary = get_transition(id)
+	if tr.is_empty():
+		return _fail(id, "unknown_transition")
+	var conds = tr.get("if", [])
+	if conds is Array and not GameState.evaluate_conditions(conds):
+		return _fail(id, "condition_failed")
+	if str(tr.get("target_type", "chapter")) != "chapter":
+		return _fail(id, "unsupported_target_type")
+
+	var to_id := str(tr.get("to", "")).strip_edges()
+	var scene: Dictionary = scenes.get(to_id, {})
+	if scene.is_empty():
+		return _fail(id, "target_scene_missing")
+	var files = scene.get("files", {})
+	var dialogue_path := str(files.get("dialogue", "")).strip_edges() if files is Dictionary else ""
+	var entry := str(tr.get("entry_dialogue_id", "")).strip_edges()
+	if entry.is_empty():
+		entry = str(scene.get("entry_dialogue_id", "")).strip_edges()
+	if dialogue_path.is_empty() or entry.is_empty():
+		return _fail(id, "target_dialogue_missing")
+
+	var target_panel = panel if panel != null else _active_panel()
+	if target_panel == null or not target_panel.has_method("load_dialogue_file") or not target_panel.has_method("start_dialogue"):
+		return _fail(id, "no_dialogue_panel")
+
+	_transitioning = true
+	transition_started.emit(id)
+	GameState.apply_state_defaults(to_id, str(files.get("states", "")) if files is Dictionary else "")
+	var loaded := bool(target_panel.load_dialogue_file(dialogue_path))
+	var started := loaded and bool(target_panel.start_dialogue(entry))
+	_transitioning = false
+	if not started:
+		return _fail(id, "load_failed")
+	transition_finished.emit(id)
+	return {"ok": true, "transition_id": id, "scene_id": to_id}
+
+
+func _active_panel():
+	var tree := get_tree()
+	if tree == null:
+		return null
+	return tree.get_first_node_in_group("dialogue_panel")
+
+
+func _fail(id: String, reason: String) -> Dictionary:
+	transition_failed.emit(id, reason)
+	return {"ok": false, "transition_id": id, "error": reason}

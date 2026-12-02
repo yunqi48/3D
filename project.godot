@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 GameState="*res://Sctipt/GameState.gd"
 InputManager="*res://Sctipt/InputManager.gd"
 Debug="*res://Sctipt/Debug.gd"
+TransitionController="*res://Sctipt/Transition/TransitionController.gd"
 
 [display]
 
