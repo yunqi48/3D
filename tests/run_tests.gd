@@ -40,6 +40,7 @@ const TESTS := [
 	"res://tests/test_migration_service.gd",
 	"res://tests/test_scene_director.gd",
 	"res://tests/test_transition_controller.gd",
+	"res://tests/test_dialogue_transition.gd",
 ]
 
 var _checks := 0

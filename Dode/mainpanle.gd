@@ -358,6 +358,12 @@ func _typing_finished() -> void:
 		return
 	if _pause_if_waiting(d):
 		return
+	var transition_id := str(d.get("transition", "")).strip_edges()
+	if not transition_id.is_empty():
+		var result: Dictionary = TransitionController.request(transition_id, self)
+		if bool(result.get("ok", false)):
+			return
+		push_warning("[Dialogue] 节点跳转失败 %s: %s" % [transition_id, str(result.get("error", ""))])
 	_update_choices(d)
 
 
@@ -480,6 +486,12 @@ func _clear_choices() -> void:
 func _on_choice_selected(choice: Dictionary) -> void:
 	_choice_just_selected = true
 	GameState.apply_effects(choice.get("set", []))
+	var transition_id := str(choice.get("transition", "")).strip_edges()
+	if not transition_id.is_empty():
+		var result: Dictionary = TransitionController.request(transition_id, self)
+		if bool(result.get("ok", false)):
+			return
+		push_warning("[Dialogue] 选项跳转失败 %s: %s" % [transition_id, str(result.get("error", ""))])
 	var check = choice.get("check", {})
 	if check is Dictionary and not check.is_empty():
 		_run_dialogue_check(check, str(choice.get("links", "")))
