@@ -417,6 +417,10 @@ main.tscn (use_scene_flow = true)
 - 运行时按 `F3`：Debug 打印全部剧情变量
 - `Debug.log_change()`：变量变化时自动打印到 Output
 - 工作区「校验全部」：汇总场景 / 对话 / 物品 / 状态问题
+- 转场测试：`tests/test_transition_controller.gd`（chapter/scene/both）、
+  `tests/test_dialogue_transition.gd`（节点/选项/结局）、
+  `tests/test_transition_trigger.gd`（区域触发）、
+  `tests/test_transition_compat.gd`（旧数据回退与真实数据引用完整性）
 
 ## 11. 当前已知限制
 
@@ -426,3 +430,5 @@ main.tscn (use_scene_flow = true)
 - 状态表（`state_tables`）仍留在交互文件，不在 `Text/States/`。
 - 旧版 `tutorial_home_scene.json` 仍保留，容易和 `tutorial_home_interactions.json` 混淆。
 - 场景/脚本目录尚未整理（`Scene`、`Dode`、`Sctipt`、`Text` 仍是当前结构）。
+- `scene / both` 的真实 `change_scene_to_file` 未做 headless 自动化（测试注入 `scene_changer` 验证逻辑）；
+  淡入淡出、过渡文字与场景重入仍需进游戏手动验收。

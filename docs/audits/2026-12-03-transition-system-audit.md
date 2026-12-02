@@ -3,7 +3,7 @@
 > 日期：2026-12-03
 > 范围：`SceneDirector`、`tutorial_home`、`Main`、`InteractionRunner`、`mainpanle`、`Scenes.json`、门交互配置
 > 目标：为 P0 审查、P1 数据模型、P2 TransitionController 提供落地依据；对话编辑器作为第一优先配置入口。
-> 状态：P1-P6 已实现（2026-12-03，见 `docs/plans/2026-12-03-transition-system.md`）；P7 完整兼容性测试/文档仍待做。
+> 状态：P1-P7 已实现（2026-12-03，见 `docs/plans/2026-12-03-transition-system.md`）。
 
 ---
 
@@ -322,6 +322,14 @@ func request(transition_id: String, source: Node = null) -> Dictionary
 - 对话结束自动跳转：结局 `ending.transition` 在横幅出现后调用 controller，
   成功后隐藏横幅进入下一章节。
 
+### P7：完整兼容性测试与文档（已实现）
+
+- 新增 `tests/test_transition_compat.gd`：旧转场（无 ID/无 target_type）执行、
+  旧对话字段缺省、旧 `leave_scene` 兼容、真实 Scenes.json ID 唯一性与校验、
+  真实对话/交互数据引用完整性、SceneDirector 读取真实数据、编辑器节点类型；
+- `docs/DATA_MAP.md` 补齐 `chapter / scene / both`、pending、结局跳转、
+  物品页转场下拉、NPC/区域触发器与验证入口。
+
 ---
 
 ## 6. 待确认
@@ -337,3 +345,27 @@ func request(transition_id: String, source: Node = null) -> Dictionary
    - 建议第一版只允许选择已有转场，避免两个编辑器同时写 Scenes.json。
 5. `both` 类型切换 Godot 场景后，目标场景如何接收 pending 入口？
    - 建议复用 `NarrativeSceneDirector.consume_pending()`，后续再迁到 `TransitionController`。
+
+---
+
+## 7. 兼容性测试覆盖（P7）
+
+| 测试 | 覆盖 |
+|---|---|
+| `tests/test_transition_controller.gd` | 章节跳转、条件失败、未知转场、scene/both、pending、失败原因 |
+| `tests/test_dialogue_transition.gd` | 节点/选项/结局 `transition`、失败继续 `links` |
+| `tests/test_transition_trigger.gd` | Area3D 触发器、one_shot、目标缺失 |
+| `tests/test_transition_compat.gd` | 旧数据回退、真实数据引用完整性、SceneDirector 兼容 |
+| `tests/test_scene_database.gd` / `test_scene_validator.gd` | 转场字段、`target_type`、场景路径校验 |
+| `tests/test_action_registry.gd` / `test_interaction_runner.gd` | `change_transition` 动作校验与执行 |
+| `tests/test_tutorial_home.gd` | 门经 `TransitionController` 进入 Accidental |
+
+运行方式：
+
+```bash
+"D:/Software/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe" \
+  --headless --path "D:/Project/GodotProject/3D" \
+  --script res://tests/run_tests.gd
+```
+
+预期：`checks=643 failures=0` 与 `ALL TESTS PASSED`（数量随测试增加而变化）。
