@@ -15,6 +15,8 @@ class_name NPCInteract
 @export var met_flag: String = ""
 ## 对话面板；留空则自动找 group "dialogue_panel"
 @export var panel_path: NodePath
+## 非空时不再播 first_entry/repeat_entry，而是执行 Scenes.json 里的转场。
+@export var transition_id: String = ""
 
 
 func pick_entry() -> String:
@@ -35,6 +37,12 @@ func interact() -> bool:
 		return false
 	if panel.has_method("is_active") and panel.is_active():
 		return false
+	if not transition_id.is_empty():
+		var result: Dictionary = TransitionController.request(transition_id, panel)
+		if not bool(result.get("ok", false)):
+			push_warning("NPCInteract: 转场失败 %s: %s" % [transition_id, str(result.get("error", ""))])
+			return false
+		return true
 	var entry := pick_entry()
 	if entry.is_empty():
 		push_warning("NPCInteract: first_entry / repeat_entry 都为空")

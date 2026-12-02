@@ -57,6 +57,21 @@ func run(t) -> void:
 	t.expect(panel2.get("current_index"), 1, "选项 transition 跳到目标章节")
 	panel2.free()
 
+	# 结局节点带 transition：结局横幅出现后直接进入目标章节
+	JsonHelper.save_json_file(TEMP_DIALOGUE, [
+		{"Scene": "A", "DialogueName": "A.001", "content": "终",
+			"ending": {"id": "test_end", "title": "", "subtitle": "", "transition": "go_b"}},
+		{"Scene": "B", "DialogueName": "B.001", "content": "到了"},
+	])
+	var panel3 = load("res://Scene/mainpanle.tscn").instantiate()
+	panel3.set("dialogue_path", TEMP_DIALOGUE)
+	panel3._ready()
+	panel3.start_dialogue("A.001")
+	panel3.call("_skip_typing")
+	t.expect(panel3.get("current_index"), 1, "结局 transition 进入目标章节")
+	t.expect_false(bool(panel3.get("_dialogue_over")), "结局跳转后复位")
+	panel3.free()
+
 	TransitionController.reload("res://Text/Scenes.json")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_SCENES))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_DIALOGUE))

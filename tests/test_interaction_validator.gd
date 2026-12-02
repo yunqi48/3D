@@ -80,3 +80,18 @@ func run(t) -> void:
 		}
 	}
 	t.expect_has_issue(VALIDATOR.validate(bad_op), "bad_action_op", "校验非法操作")
+
+	var bad_transition := {
+		"hotspots": {
+			"door": {"graph": {
+				"nodes": [
+					{"id": "evt", "type": "hotspot_event"},
+					{"id": "go", "type": "change_transition"},
+				],
+				"edges": [
+					{"from": "evt", "from_pin": "exec", "to": "go", "to_pin": "exec"},
+				],
+			}},
+		},
+	}
+	t.expect_has_issue(VALIDATOR.validate(bad_transition), "transition_node_no_id", "场景切换节点缺少 transition_id")

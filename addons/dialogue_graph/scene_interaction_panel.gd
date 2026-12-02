@@ -627,6 +627,8 @@ func _add_node() -> void:
 			node["value"] = true
 		"unlock_hotspot":
 			node["hotspot"] = ""
+		"change_transition":
+			node["transition_id"] = _default_transition_id()
 		"function_call":
 			node["function"] = ""
 		"literal":
@@ -676,6 +678,24 @@ func _build_inspector() -> void:
 			_line_field("name", str(node.get("name", "")), func(v: String) -> void: _set_field(node, "name", v))
 			_line_field("op", str(node.get("op", "set")), func(v: String) -> void: _set_field(node, "op", v))
 			_line_field("value", str(node.get("value", true)), func(v: String) -> void: _set_field(node, "value", v))
+		"change_transition":
+			var tr_options := _transition_options()
+			var tr_opt := OptionButton.new()
+			if tr_options.is_empty():
+				tr_opt.add_item("（Scenes.json 无转场）")
+				tr_opt.disabled = true
+			else:
+				for item in tr_options:
+					tr_opt.add_item("%s → %s (%s)" % [item["id"], item["to"], item["type"]])
+				var current_tr := str(node.get("transition_id", ""))
+				for j in tr_options.size():
+					if str(tr_options[j]["id"]) == current_tr:
+						tr_opt.select(j)
+						break
+				tr_opt.item_selected.connect(func(idx: int) -> void:
+					node["transition_id"] = str(tr_options[idx]["id"])
+					_mark_changed())
+			_inspector.add_child(tr_opt)
 		"unlock_hotspot":
 			_line_field("hotspot", str(node.get("hotspot", "")), func(v: String) -> void: _set_field(node, "hotspot", v))
 		"function_call":
@@ -801,6 +821,7 @@ func _build_object_inspector() -> void:
 		var actions_edit := _text_field("动作 JSON", JSON.stringify(row.get("actions", [])), on_actions, box)
 		_build_skill_check_editors(row, actions_edit, box)
 		_build_set_flag_editors(row, actions_edit, box)
+		_build_change_transition_editors(row, actions_edit, box)
 		var add_set := Button.new()
 		add_set.text = "＋ 追加状态修改动作"
 		add_set.tooltip_text = "向该状态的动作列表追加一次变量修改，然后用下方的类型/变量/操作/值设置。"
@@ -839,6 +860,22 @@ func _build_object_inspector() -> void:
 			_refresh_card()
 			_mark_changed())
 		box.add_child(add_check)
+		var add_transition := Button.new()
+		add_transition.text = "＋ 追加场景切换动作"
+		add_transition.tooltip_text = "向该状态的动作列表追加一次场景跳转；转场在 Scenes.json 里配置。"
+		add_transition.pressed.connect(func() -> void:
+			var actions: Array = row.get("actions", [])
+			if not (actions is Array):
+				actions = []
+			actions.append({
+				"type": "change_transition",
+				"transition_id": _default_transition_id(),
+			})
+			row["actions"] = actions
+			_build_object_inspector()
+			_refresh_card()
+			_mark_changed())
+		box.add_child(add_transition)
 
 	var add := Button.new()
 	add.text = "＋ 状态"
@@ -1370,3 +1407,91 @@ func _add_table() -> void:
 	data["state_tables"] = tables
 	_refresh_tables()
 	_mark_changed()
+
+
+# ---------- 场景切换动作（change_transition） ----------
+
+## 从 Scenes.json 读取可选转场；旧转场用 from->to 回退 ID。
+func _transition_options() -> Array:
+	var out: Array = []
+	var raw = JSON_SERVICE.read_file("res://Text/Scenes.json")
+	if not (raw is Dictionary):
+		return out
+	var list = raw.get("transitions", [])
+	if not (list is Array):
+		return out
+	for item in list:
+		if not (item is Dictionary):
+			continue
+		var id := str(item.get("transition_id", "")).strip_edges()
+		if id.is_empty():
+			var from_id := str(item.get("from", "")).strip_edges()
+			var to_id := str(item.get("to", "")).strip_edges()
+			if not from_id.is_empty() and not to_id.is_empty():
+				id = "%s->%s" % [from_id, to_id]
+		if id.is_empty():
+			continue
+		out.append({
+			"id": id,
+			"to": str(item.get("to", "")),
+			"type": str(item.get("target_type", "chapter")),
+		})
+	return out
+
+
+func _default_transition_id() -> String:
+	var options := _transition_options()
+	return str(options[0]["id"]) if not options.is_empty() else ""
+
+
+func _build_change_transition_editors(row: Dictionary, actions_edit: TextEdit, parent: Control = null) -> void:
+	var host: Control = parent if parent != null else _inspector
+	var actions = row.get("actions", [])
+	if not (actions is Array):
+		return
+	for i in actions.size():
+		var action = actions[i]
+		if action is Dictionary and str(action.get("type", "")) == "change_transition":
+			_build_change_transition_editor(row, i, action, actions_edit, host)
+
+
+## 为每个 change_transition 动作生成转场下拉，避免手写 transition_id。
+func _build_change_transition_editor(row: Dictionary, index: int, action: Dictionary, actions_edit: TextEdit, host: Control) -> void:
+	var box := VBoxContainer.new()
+	host.add_child(box)
+	var header := Label.new()
+	header.text = "场景切换"
+	box.add_child(header)
+	var options := _transition_options()
+	if options.is_empty():
+		var empty := Label.new()
+		empty.text = "  Scenes.json 里还没有转场"
+		empty.add_theme_color_override("font_color", Color("9a948a"))
+		box.add_child(empty)
+	else:
+		var opt := OptionButton.new()
+		for item in options:
+			opt.add_item("%s → %s (%s)" % [item["id"], item["to"], item["type"]])
+		var current := str(action.get("transition_id", ""))
+		for j in options.size():
+			if str(options[j]["id"]) == current:
+				opt.select(j)
+				break
+		opt.item_selected.connect(func(idx: int) -> void:
+			action["transition_id"] = str(options[idx]["id"])
+			_sync_actions_text(row["actions"], actions_edit)
+			_build_object_inspector()
+			_refresh_card()
+			_mark_changed())
+		box.add_child(opt)
+	var remove := Button.new()
+	remove.text = "移除场景切换"
+	remove.pressed.connect(func() -> void:
+		var actions = row.get("actions", [])
+		if actions is Array and index < actions.size():
+			actions.remove_at(index)
+			_sync_actions_text(actions, actions_edit)
+			_build_object_inspector()
+			_refresh_card()
+			_mark_changed())
+	box.add_child(remove)

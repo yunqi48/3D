@@ -89,6 +89,9 @@ static func _validate_graph(graph, target: String, require_event: bool, issues: 
 			has_event = true
 		if node_type == "function_call" and str(node.get("function", "")).is_empty():
 			_add(issues, "warning", "function_call_no_target", target + "/" + node_id, "function_call 没有指定函数")
+		if node_type == "change_transition" and str(node.get("transition_id", "")).strip_edges().is_empty():
+			_add(issues, "warning", "transition_node_no_id", target + "/" + node_id,
+				"场景切换节点没有指定 transition_id")
 
 	var edges = graph.get("edges", [])
 	if not (edges is Array):

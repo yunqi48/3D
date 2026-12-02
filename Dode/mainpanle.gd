@@ -424,6 +424,14 @@ func _show_ending(ending: Dictionary) -> void:
 	_dialogue_over = true
 	dialogue_ended.emit(ending_id)
 	GameState.record_ending(ending_id)
+	# 结局节点可用 transition 自动进入下一章节；失败时保留结局横幅。
+	var transition_id := str(ending.get("transition", "")).strip_edges()
+	if not transition_id.is_empty():
+		var result: Dictionary = TransitionController.request(transition_id, self)
+		if bool(result.get("ok", false)):
+			$EndingBanner.hide()
+			return
+		push_warning("[Dialogue] 结局跳转失败 %s: %s" % [transition_id, str(result.get("error", ""))])
 	if AUTO_NEXT_SCENE and not str(ending.get("next_scene", "")).is_empty():
 		get_tree().change_scene_to_file(str(ending["next_scene"]))
 
