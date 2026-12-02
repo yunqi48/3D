@@ -69,6 +69,20 @@ func run(t) -> void:
 	t.expect_true(bool(panel.get("_active")), "入口对话正在播放")
 	home2.free()
 
+	# 门的 change_transition：目标文件/入口来自 Scenes.json，而不是脚本写死
+	var home3 = packed.instantiate()
+	home3.set("interaction_path", FIXTURE)
+	home3._ready()
+	var panel3 = home3.get("_panel")
+	panel3._ready()
+	t.expect(str(home3.call("_transition_text", "leave_home")),
+		"你抓起钥匙，推开门。闷热的夜风扑面而来，远处传来一声闷雷。", "过渡文字来自 Scenes.json")
+	t.expect_true(home3.call("_apply_transition", "leave_home"), "门转场执行成功")
+	t.expect(panel3.get("current_dialogue_path"), "res://Text/Accidental discharge of firearms.json", "门转场加载剧情文件")
+	var door_index := int(panel3.get("current_index"))
+	t.expect(str(panel3.get("dialogues")[door_index].get("dialogue_name", "")), "Accidental.001", "门转场从入口开始")
+	home3.free()
+
 	# 状态定义默认值：用独立临时文件验证，不依赖具体场景数据。
 	var temp_path := "user://state_defaults_test.json"
 	JsonHelper.save_json_file(temp_path, {

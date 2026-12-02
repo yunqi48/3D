@@ -68,6 +68,8 @@ func get_transition(id: String) -> Dictionary:
 
 ## 返回 {ok, transition_id, scene_id, error}
 func request(id: String, panel = null) -> Dictionary:
+	if data.is_empty():
+		reload()
 	if _transitioning:
 		return _fail(id, "busy")
 	var tr: Dictionary = get_transition(id)

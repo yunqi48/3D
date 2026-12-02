@@ -20,6 +20,11 @@ func run(t) -> void:
 	var bad_op := {"type": "set_flag", "kind": "flag", "name": "x", "op": "add", "value": true}
 	t.expect_true(_has_code(REGISTRY.validate(bad_op), "bad_action_op"), "非法操作")
 
+	var transition := {"type": "change_transition", "transition_id": "leave_home"}
+	t.expect(REGISTRY.validate(transition).size(), 0, "合法场景切换")
+	var no_transition := {"type": "change_transition", "transition_id": ""}
+	t.expect_true(_has_code(REGISTRY.validate(no_transition), "action_no_transition"), "切换缺少 transition_id")
+
 
 func _has_code(issues: Array, code: String) -> bool:
 	for issue in issues:

@@ -141,6 +141,8 @@ func _specs(type: String, function_def: Dictionary) -> Array:
 				{"name": "exec", "label": "进入", "in": true, "kind": "exec"},
 				{"name": "exec", "label": "下一步", "out": true, "kind": "exec"},
 			]
+		"change_transition":
+			return [{"name": "exec", "label": "进入", "in": true, "kind": "exec"}]
 		"leave_scene":
 			return [{"name": "exec", "label": "进入", "in": true, "kind": "exec"}]
 		"end":

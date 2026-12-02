@@ -76,3 +76,11 @@ func run(t) -> void:
 	mock.free()
 	TransitionController.reload("res://Text/Scenes.json")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_SCENES))
+
+	# 真实 Scenes.json：门的 leave_home → Accidental
+	var door_mock := MockPanel.new()
+	var door_result: Dictionary = TransitionController.request("leave_home", door_mock)
+	t.expect_true(bool(door_result.get("ok", false)), "真实 leave_home 转场")
+	t.expect(door_mock.loaded_path, "res://Text/Accidental discharge of firearms.json", "leave_home 加载剧情文件")
+	t.expect(door_mock.started_entry, "Accidental.001", "leave_home 使用入口")
+	door_mock.free()

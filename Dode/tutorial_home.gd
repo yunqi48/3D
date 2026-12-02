@@ -205,10 +205,6 @@ func _tip_cfg(key: String) -> String:
 	return str(_meta("tips").get(key, ""))
 
 
-func _story_path() -> String:
-	return str(_data.get("meta", {}).get("story_path", "res://Text/Accidental discharge of firearms.json"))
-
-
 func _home_dialogue_path() -> String:
 	return str(_data.get("meta", {}).get("home_dialogue_path", "res://Text/Accidental home.json"))
 
@@ -372,6 +368,7 @@ func _make_runner():
 	runner.play_dialogue.connect(_on_runner_dialogue.bind(runner))
 	runner.skill_check.connect(_on_runner_check.bind(runner))
 	runner.unlock_hotspot.connect(_unlock_hotspot)
+	runner.change_transition.connect(_on_runner_change_transition.bind(runner))
 	runner.leave_scene.connect(_on_runner_leave)
 	runner.finished.connect(_on_runner_finished.bind(runner))
 	return runner
@@ -439,8 +436,16 @@ func _unlock_hotspot(hotspot_id: String) -> void:
 		button.text = new_text
 
 
+func _on_runner_change_transition(transition_id: String, runner) -> void:
+	if runner != _runner:
+		runner.queue_free()
+		return
+	_run_transition(transition_id)
+
+
+## 兼容旧数据：leave_scene 视为离开家的转场。
 func _on_runner_leave() -> void:
-	_leave_home()
+	_run_transition("leave_home")
 
 
 func _on_runner_finished(runner) -> void:
@@ -522,7 +527,8 @@ func _on_dialogue_finished(_entry: String) -> void:
 
 # ---------- 过渡 ----------
 
-func _leave_home() -> void:
+## 场景表现：淡出 → 过渡文字 → 真正切章节（TransitionController）→ 淡入。
+func _run_transition(transition_id: String) -> void:
 	if _transitioning:
 		return
 	_transitioning = true
@@ -533,7 +539,7 @@ func _leave_home() -> void:
 	fade_in.tween_property(_fade, "modulate:a", 1.0, 0.8)
 	await fade_in.finished
 
-	_transition.text = _door_transition_text()
+	_transition.text = _transition_text(transition_id)
 	_transition.visible = true
 	await get_tree().create_timer(2.2).timeout
 
@@ -542,10 +548,10 @@ func _leave_home() -> void:
 	_tip_panel.visible = false
 	_skill_panel.visible = false
 	_panel.visible = true
-	if not _panel.load_dialogue_file(_story_path()):
-		_transition.text = "剧情文件加载失败：" + _story_path()
+	if not _apply_transition(transition_id):
+		_transitioning = false
+		_locked = false
 		return
-	_panel.start_dialogue("Accidental.001")
 
 	var fade_out := create_tween()
 	fade_out.tween_property(_fade, "modulate:a", 0.0, 0.8)
@@ -554,3 +560,19 @@ func _leave_home() -> void:
 	_transition.visible = false
 	_transitioning = false
 	_locked = false
+
+
+## 真正的章节切换：目标文件/入口由 Scenes.json 的转场决定。
+func _apply_transition(transition_id: String) -> bool:
+	var result: Dictionary = TransitionController.request(transition_id, _panel)
+	if bool(result.get("ok", false)):
+		return true
+	_transition.text = "剧情文件加载失败：" + str(result.get("error", ""))
+	return false
+
+
+func _transition_text(transition_id: String) -> String:
+	var text := str(TransitionController.get_transition(transition_id).get("transition_text", "")).strip_edges()
+	if not text.is_empty():
+		return text
+	return _door_transition_text()

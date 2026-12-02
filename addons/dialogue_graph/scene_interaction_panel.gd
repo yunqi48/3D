@@ -21,7 +21,7 @@ const SET_FLAG_OPS := {"flag": ["set", "toggle"], "num": ["set", "add"], "str": 
 
 const NODE_TYPES := [
 	"hotspot_event", "show_text", "get_state_text", "branch", "skill_check",
-	"play_dialogue", "set_flag", "unlock_hotspot", "leave_scene", "end",
+	"play_dialogue", "set_flag", "unlock_hotspot", "change_transition", "leave_scene", "end",
 	"function_call", "literal",
 ]
 
@@ -850,7 +850,7 @@ func _build_object_inspector() -> void:
 	_inspector.add_child(add)
 
 	var hint := Label.new()
-	hint.text = "动作示例：\n[{\"type\":\"play_dialogue\",\"entry\":\"...\"}]\n[{\"type\":\"set_flag\",\"kind\":\"flag\",\"name\":\"x\",\"op\":\"set\",\"value\":true}]\n[{\"type\":\"unlock_hotspot\",\"hotspot\":\"drawer\"}]\n[{\"type\":\"skill_check\",\"skill\":\"侦查\",\"difficulty\":\"regular\",\"success\":[...],\"failure\":[...]}]\n[{\"type\":\"leave_scene\"}]\n\n条件里的 flag/num/str 变量名需要先在「状态」标签页定义（或用「导入缺失变量」），否则运行时会当作不存在。"
+	hint.text = "动作示例：\n[{\"type\":\"play_dialogue\",\"entry\":\"...\"}]\n[{\"type\":\"set_flag\",\"kind\":\"flag\",\"name\":\"x\",\"op\":\"set\",\"value\":true}]\n[{\"type\":\"unlock_hotspot\",\"hotspot\":\"drawer\"}]\n[{\"type\":\"skill_check\",\"skill\":\"侦查\",\"difficulty\":\"regular\",\"success\":[...],\"failure\":[...]}]\n[{\"type\":\"change_transition\",\"transition_id\":\"leave_home\"}]\n[{\"type\":\"leave_scene\"}]\n\n条件里的 flag/num/str 变量名需要先在「状态」标签页定义（或用「导入缺失变量」），否则运行时会当作不存在。"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", Color("9a948a"))
 	_inspector.add_child(hint)

@@ -12,6 +12,7 @@ const KIND_OPS := {
 }
 
 const SET_FLAG := "set_flag"
+const CHANGE_TRANSITION := "change_transition"
 
 
 static func ops_for(kind: String) -> Array:
@@ -52,6 +53,10 @@ static func validate(action) -> Array:
 	var type := str(action.get("type", ""))
 	if type.is_empty():
 		return [_issue("error", "action_no_type", "动作缺少 type")]
+	if type == CHANGE_TRANSITION:
+		if str(action.get("transition_id", "")).strip_edges().is_empty():
+			issues.append(_issue("error", "action_no_transition", "场景切换缺少 transition_id"))
+		return issues
 	if type != SET_FLAG:
 		return issues
 	var kind := str(action.get("kind", "flag"))

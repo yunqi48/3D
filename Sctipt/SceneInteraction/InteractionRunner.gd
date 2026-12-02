@@ -11,6 +11,7 @@ signal show_text(text: String)
 signal play_dialogue(entry: String)
 signal skill_check(skill: String, difficulty: String)
 signal unlock_hotspot(hotspot_id: String)
+signal change_transition(transition_id: String)
 signal leave_scene
 signal finished
 
@@ -108,6 +109,10 @@ func _run_next_action() -> void:
 				_object_pending_action = action
 				skill_check.emit(str(action.get("skill", "")), str(action.get("difficulty", "regular")))
 				return
+			"change_transition":
+				change_transition.emit(str(action.get("transition_id", "")))
+				_finish()
+				return
 			"leave_scene":
 				leave_scene.emit()
 				_finish()
@@ -189,6 +194,9 @@ func _exec(node_id: String) -> void:
 			_waiting_node = node_id
 			_waiting_pin = "success"
 			skill_check.emit(str(_node_field(node, "skill", "")), str(_node_field(node, "difficulty", "regular")))
+		"change_transition":
+			change_transition.emit(str(_node_field(node, "transition_id", "")))
+			_finish()
 		"leave_scene":
 			leave_scene.emit()
 			_finish()

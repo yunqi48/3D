@@ -941,7 +941,8 @@
 					},
 					{
 						"id": "leave",
-						"type": "leave_scene",
+						"type": "change_transition",
+						"transition_id": "leave_home",
 						"pos": [
 							980,
 							0
@@ -1050,7 +1051,8 @@
 							"entry": ""
 						},
 						{
-							"type": "leave_scene"
+							"type": "change_transition",
+							"transition_id": "leave_home"
 						}
 					]
 				}

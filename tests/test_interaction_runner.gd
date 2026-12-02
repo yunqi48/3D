@@ -100,6 +100,24 @@ func run(t) -> void:
 					]},
 				],
 			},
+			"object_transition": {
+				"mode": "object",
+				"states": [
+					{"default": true, "text": "开门", "actions": [
+						{"type": "change_transition", "transition_id": "leave_home"},
+						{"type": "set_flag", "kind": "flag", "name": "after_transition", "op": "set", "value": true},
+					]},
+				],
+			},
+			"graph_transition": {"graph": {
+				"nodes": [
+					{"id": "evt", "type": "hotspot_event"},
+					{"id": "go", "type": "change_transition", "transition_id": "leave_home"},
+				],
+				"edges": [
+					{"from": "evt", "from_pin": "exec", "to": "go", "to_pin": "exec"},
+				],
+			}},
 			"func": {"graph": {
 				"nodes": [
 					{"id": "evt", "type": "hotspot_event"},
@@ -179,6 +197,38 @@ func run(t) -> void:
 	t.expect_true(bool(GameState.vars.get("check_bad", false)), "物件检定失败分支")
 	t.expect_false(bool(GameState.vars.get("check_ok", false)), "失败时不走成功分支")
 	t.expect_true(bool(GameState.vars.get("after_check", false)), "失败后继续执行后续动作")
+
+	# 场景切换动作：物件模式和图模式都发出 transition_id 并结束。
+	var transitions: Array = []
+	runner.change_transition.connect(func(id: String) -> void: transitions.append(id))
+	GameState.vars.erase("after_transition")
+	texts.clear()
+	finished.clear()
+	runner.run("object_transition")
+	t.expect(transitions, ["leave_home"], "物件动作发出 change_transition")
+	t.expect(finished.size(), 1, "物件切换后结束")
+	t.expect_false(bool(GameState.vars.get("after_transition", false)), "切换后不继续后续动作")
+
+	transitions.clear()
+	finished.clear()
+	runner.run("graph_transition")
+	t.expect(transitions, ["leave_home"], "图节点发出 change_transition")
+	t.expect(finished.size(), 1, "图节点切换后结束")
+
+	# 真实教程数据：钥匙和留言都满足时，门发出 leave_home 切换
+	var home_data = JsonHelper.read_json_file("res://Text/tutorial_home_interactions.json")
+	var door_runner = Runner.new()
+	var door_ids: Array = []
+	door_runner.change_transition.connect(func(id: String) -> void: door_ids.append(id))
+	door_runner.play_dialogue.connect(func(_entry: String) -> void: door_runner.resume_dialogue())
+	door_runner.setup(home_data, {
+		"vars": {"home_found_keys": true, "home_heard_message": true},
+		"sheet": null,
+		"unlocked": {},
+	})
+	door_runner.run("door")
+	t.expect(door_ids, ["leave_home"], "门热点发出 change_transition")
+	door_runner.free()
 
 	if not runner.is_queued_for_deletion():
 		runner.free()
