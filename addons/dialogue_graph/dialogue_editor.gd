@@ -676,6 +676,13 @@ func _build_inspector(n: DialogueGraphNode) -> void:
 			links_hint.add_theme_color_override("font_color", Color("ffb84d"))
 			inspector.add_child(links_hint)
 
+	# 场景跳转：线性节点播完后触发；分支节点请到选项里配置
+	if not graph.has_choices(i) and graph.ending_of(i).is_empty():
+		var tr_header := Label.new()
+		tr_header.text = "— 场景跳转 —"
+		inspector.add_child(tr_header)
+		_build_transition_picker(d, "文本播放完后触发；失败时继续 links。")
+
 	# 节点级检定：进入节点后自动掷（被动），成功/失败两个出口
 	_build_check_editor(d, "节点检定（进入自动掷，被动）")
 
@@ -836,6 +843,10 @@ func _build_inspector(n: DialogueGraphNode) -> void:
 				n.refresh()
 				_mark_dirty())
 			_build_condition_editor(c)
+			var tr_header := Label.new()
+			tr_header.text = "    场景跳转"
+			inspector.add_child(tr_header)
+			_build_transition_picker(c, "选中后触发；失败时继续选项 links。")
 			# 选项级 set：点选后修改状态
 			_build_set_editor(c, "点选后改状态")
 			# 选项级检定：点选后才掷（主动）
@@ -917,6 +928,76 @@ func _ending_id_exists(ending_id: String) -> bool:
 		if str(graph.ending_of(j).get("id", "")) == ending_id:
 			return true
 	return false
+
+# ---------- 场景跳转（来自 Scenes.json 的 transition_id） ----------
+
+func _transition_options() -> Array:
+	var out: Array = []
+	var raw = JsonHelper.read_json_file("res://Text/Scenes.json")
+	if not (raw is Dictionary):
+		return out
+	var list = raw.get("transitions", [])
+	if not (list is Array):
+		return out
+	for item in list:
+		if not (item is Dictionary):
+			continue
+		var id := str(item.get("transition_id", "")).strip_edges()
+		if id.is_empty():
+			var from_id := str(item.get("from", "")).strip_edges()
+			var to_id := str(item.get("to", "")).strip_edges()
+			if not from_id.is_empty() and not to_id.is_empty():
+				id = "%s->%s" % [from_id, to_id]
+		if id.is_empty():
+			continue
+		out.append({
+			"id": id,
+			"to": str(item.get("to", "")),
+			"type": str(item.get("target_type", "chapter")),
+		})
+	return out
+
+func _build_transition_picker(target: Dictionary, hint: String) -> void:
+	var options := _transition_options()
+	var row := HBoxContainer.new()
+	inspector.add_child(row)
+	var label := Label.new()
+	label.text = "跳转"
+	label.custom_minimum_size = Vector2(96, 0)
+	row.add_child(label)
+	var opt := OptionButton.new()
+	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	opt.add_item("（不跳转）")
+	for i in options.size():
+		var item: Dictionary = options[i]
+		opt.add_item("%s → %s (%s)" % [item["id"], item["to"], item["type"]])
+	var current := str(target.get("transition", ""))
+	var selected := 0
+	for i in options.size():
+		if str(options[i]["id"]) == current:
+			selected = i + 1
+			break
+	opt.select(selected)
+	opt.item_selected.connect(func(idx: int) -> void:
+		_begin_edit()
+		if idx == 0:
+			target.erase("transition")
+		else:
+			target["transition"] = str(options[idx - 1]["id"])
+		_mark_dirty()
+		_commit_edit("编辑场景跳转"))
+	row.add_child(opt)
+	if options.is_empty():
+		var hint_label := Label.new()
+		hint_label.text = "  Scenes.json 里还没有转场"
+		hint_label.add_theme_color_override("font_color", Color("9aa0a6"))
+		inspector.add_child(hint_label)
+	elif not hint.is_empty():
+		var hint_label := Label.new()
+		hint_label.text = "  " + hint
+		hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint_label.add_theme_color_override("font_color", Color("9aa0a6"))
+		inspector.add_child(hint_label)
 
 # ---------- 分支选项的 if 条件编辑 ----------
 
