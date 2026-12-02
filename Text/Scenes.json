@@ -57,9 +57,14 @@
 	],
 	"transitions": [
 		{
+			"transition_id": "leave_home",
 			"from": "accidental_home",
 			"to": "Accidental",
 			"label": "",
+			"target_type": "chapter",
+			"target_scene_path": "",
+			"entry_dialogue_id": "",
+			"transition_text": "你抓起钥匙，推开门。闷热的夜风扑面而来。",
 			"if": []
 		},
 		{

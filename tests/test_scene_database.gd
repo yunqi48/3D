@@ -58,3 +58,15 @@ func run(t) -> void:
 
 	# 再导入不会重复
 	t.expect(imported.import_missing_from_dialogue("res://Text/Text.json"), 0, "重复导入不新增")
+
+	# 转场扩展字段
+	var db2 = DB.empty()
+	db2.add_scene("A", "A", "res://Text/Text.json", "Bunker.001")
+	db2.add_scene("B", "B", "res://Text/Accidental home.json", "accidental_home.001")
+	t.expect_true(db2.add_transition("A", "B", "去 B"), "新增转场")
+	var tr: Dictionary = db2.transitions_from("A")[0]
+	t.expect_false(str(tr.get("transition_id", "")).is_empty(), "转场自动生成 ID")
+	t.expect(tr.get("target_type"), "chapter", "默认章节跳转")
+	t.expect(tr.get("target_scene_path"), "", "默认无 Godot 场景")
+	t.expect(tr.has("entry_dialogue_id"), true, "有入口字段")
+	t.expect(tr.has("transition_text"), true, "有过渡文字字段")

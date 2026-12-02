@@ -32,3 +32,24 @@ func run(t) -> void:
 	for item in issues:
 		t.expect_true(item.has("level") and item.has("code") and item.has("scene_id") and item.has("message"),
 			"issue 字段完整: " + str(item.get("code", "")))
+
+	# 非法 target_type
+	var bad = DB.empty()
+	bad.add_scene("A", "A", "res://Text/Text.json", "Bunker.001")
+	bad.add_scene("B", "B", "res://Text/Accidental home.json", "accidental_home.001")
+	bad.add_transition("A", "B")
+	bad.transitions[0]["target_type"] = "teleport"
+	issues = VALIDATOR.validate(bad)
+	t.expect_true(_has_code(issues, "bad_target_type"), "非法 target_type")
+
+	# scene / both 缺少 target_scene_path
+	bad.transitions[0]["target_type"] = "scene"
+	issues = VALIDATOR.validate(bad)
+	t.expect_true(_has_code(issues, "missing_target_scene"), "scene 缺少路径")
+
+
+func _has_code(issues: Array, code: String) -> bool:
+	for issue in issues:
+		if str(issue.get("code", "")) == code:
+			return true
+	return false

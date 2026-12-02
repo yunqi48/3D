@@ -209,13 +209,42 @@ func add_transition(from_id: String, to_id: String, label := "", condition: Arra
 	if has_transition(from_id, to_id):
 		return false
 	transitions.append({
+		"transition_id": _next_transition_id(from_id, to_id),
 		"from": from_id,
 		"to": to_id,
 		"label": label,
+		"target_type": "chapter",
+		"target_scene_path": "",
+		"entry_dialogue_id": "",
+		"transition_text": "",
 		"if": condition.duplicate(true),
 	})
 	dirty = true
 	return true
+
+
+func _next_transition_id(from_id: String, to_id: String) -> String:
+	var base := "%s_%s" % [from_id, to_id]
+	var candidate := base
+	var i := 2
+	while _transition_id_exists(candidate):
+		candidate = "%s_%d" % [base, i]
+		i += 1
+	return candidate
+
+
+func _transition_id_exists(id: String) -> bool:
+	for item in transitions:
+		if item is Dictionary and str(item.get("transition_id", "")) == id:
+			return true
+	return false
+
+
+func transition_by_id(id: String) -> Dictionary:
+	for item in transitions:
+		if item is Dictionary and str(item.get("transition_id", "")) == id:
+			return item
+	return {}
 
 
 func has_transition(from_id: String, to_id: String) -> bool:

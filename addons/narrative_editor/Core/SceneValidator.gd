@@ -80,8 +80,28 @@ static func validate(db) -> Array:
 			_add(issues, "error", "start_has_entrance", to_id, "开始节点不能有入口转场")
 		if from_id == to_id and not from_id.is_empty():
 			_add(issues, "warning", "self_transition", from_id, "转场指向自己: " + from_id)
+		var target_type := str(item.get("target_type", "chapter"))
+		if not ["chapter", "scene", "both"].has(target_type):
+			_add(issues, "error", "bad_target_type", from_id,
+				"转场 %s 的 target_type 非法: %s" % [from_id, target_type])
+		var target_scene := str(item.get("target_scene_path", "")).strip_edges()
+		if target_type in ["scene", "both"] and target_scene.is_empty():
+			_add(issues, "error", "missing_target_scene", from_id,
+				"转场 %s 需要 target_scene_path" % from_id)
+		var tid := str(item.get("transition_id", "")).strip_edges()
+		if not tid.is_empty() and _transition_id_duplicated(db, tid):
+			_add(issues, "error", "duplicate_transition_id", from_id,
+				"转场 ID 重复: " + tid)
 
 	return issues
+
+
+static func _transition_id_duplicated(db, id: String) -> bool:
+	var count := 0
+	for item in db.transitions:
+		if item is Dictionary and str(item.get("transition_id", "")) == id:
+			count += 1
+	return count > 1
 
 
 static func _has_entry(dialogue_data: Array, entry: String) -> bool:
