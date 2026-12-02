@@ -3,10 +3,10 @@
 	"scene_id": "accidental_home",
 	"variables": [
 		{
-			"name": "kele",
+			"name": "cola_taken",
 			"type": "flag",
 			"default": false,
-			"description": ""
+			"description": "是否拿走可乐"
 		}
 	]
 }

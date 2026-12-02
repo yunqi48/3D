@@ -32,4 +32,21 @@ func run(t) -> void:
 
 	t.expect_true(panel.focus_hotspot("coat"), "定位热点")
 	t.expect_true(panel.validate_current() is Array, "交互校验入口")
+
+	panel.set_state_variables([
+		{"name": "cola_taken", "type": "flag", "scope": "scene"},
+		{"name": "trust", "type": "num", "scope": "scene"},
+	])
+	panel.focus_hotspot("desk")
+	var selectors: Array = []
+	_collect_selectors(panel.get("_inspector"), selectors)
+	t.expect_true(selectors.size() > 0, "物品编辑器出现变量下拉")
+	t.expect_true(selectors[0].selected_name() in ["cola_taken", "trust"], "变量下拉有值")
 	panel.free()
+
+
+func _collect_selectors(node: Node, out: Array) -> void:
+	for child in node.get_children():
+		if child is NarrativeStateSelector:
+			out.append(child)
+		_collect_selectors(child, out)

@@ -150,6 +150,10 @@ func set_context(ctx) -> void:
 	_status.text = "已加载状态：%s" % str(ctx.scene_id)
 
 
+func variable_options() -> Array:
+	return db.variable_options() if db != null else []
+
+
 func has_unsaved_changes() -> bool:
 	return db != null and _snapshot() != _saved_snapshot
 

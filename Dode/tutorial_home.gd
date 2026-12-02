@@ -9,6 +9,7 @@ const RunnerScript = preload("res://Sctipt/SceneInteraction/InteractionRunner.gd
 const HOTSPOT_SCRIPT := preload("res://Dode/tutorial_hotspot.gd")
 const SKILL_SCRIPT := preload("res://Dode/tutorial_skill_button.gd")
 const DIRECTOR := preload("res://Sctipt/SceneDirector.gd")
+const STATE_TABLE := preload("res://Sctipt/SceneInteraction/StateTable.gd")
 const SCENE_ID := "accidental_home"
 
 const BASE_SKILLS := {"侦查": 25, "聆听": 20}
@@ -60,6 +61,7 @@ func _ready() -> void:
 		return
 	_connect_hotspots()
 	_connect_skill_buttons()
+	GameState.state_changed.connect(_on_state_changed)
 	_panel.dialogue_finished.connect(_on_dialogue_finished)
 	_result_popup.dismissed.connect(_on_result_dismissed)
 	_tip_timer.timeout.connect(_on_tip_timeout)
@@ -394,6 +396,33 @@ func _on_hotspot(id: String) -> void:
 
 
 func _on_runner_text(text: String) -> void:
+	_show_observation(_active_label, text)
+
+
+## 动作执行修改状态后，立即按新状态刷新当前物件描述。
+func _on_state_changed(_var_name: String, _old_value, _new_value) -> void:
+	if _panel == null or _panel.is_active():
+		return
+	if _active_hotspot.is_empty():
+		return
+	_refresh_active_description()
+
+
+func _refresh_active_description() -> void:
+	var hotspot := _hs(_active_hotspot)
+	var states = hotspot.get("states", [])
+	if not (states is Array) or states.is_empty():
+		return
+	var row: Dictionary = STATE_TABLE.find_row(states, {
+		"vars": GameState.vars,
+		"sheet": CharacterDB.active_sheet(),
+		"unlocked": {"spot": _spot_unlocked, "listen": _listen_unlocked},
+	})
+	var text := str(row.get("text", ""))
+	if text.is_empty():
+		text = str(hotspot.get("content", hotspot.get("description", "")))
+	if text.is_empty():
+		return
 	_show_observation(_active_label, text)
 
 

@@ -109,6 +109,46 @@ func find_any(name: String) -> Dictionary:
 	return {}
 
 
+## 给编辑器（物品/对话）使用的只读变量选项。
+func variable_options() -> Array:
+	var out: Array = []
+	for entry in entries():
+		var item: Dictionary = entry.get("variable", {})
+		var var_name := str(item.get("name", ""))
+		if var_name.is_empty():
+			continue
+		out.append({
+			"name": var_name,
+			"type": str(item.get("type", "flag")),
+			"default": item.get("default", false),
+			"description": str(item.get("description", "")),
+			"scope": str(entry.get("scope", "scene")),
+		})
+	return out
+
+
+func type_of(name: String) -> String:
+	var found: Dictionary = find_any(name)
+	if found.is_empty():
+		return ""
+	return str(found.get("variable", {}).get("type", ""))
+
+
+func scope_of(name: String) -> String:
+	var found: Dictionary = find_any(name)
+	if found.is_empty():
+		return ""
+	return str(found.get("scope", ""))
+
+
+func display_name(name: String) -> String:
+	var found: Dictionary = find_any(name)
+	if found.is_empty():
+		return name
+	var item: Dictionary = found.get("variable", {})
+	return str(item.get("label", item.get("name", name)))
+
+
 func add_variable(scope: String, name: String, type: String, default_value, description := "") -> Dictionary:
 	var key := name.strip_edges()
 	if key.is_empty() or not VALID_TYPES.has(type) or has_variable(key, scope):

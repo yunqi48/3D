@@ -1,0 +1,1256 @@
+{
+	"version": 1,
+	"hotspots": {
+		"window": {
+			"label": "窗户",
+			"graph": {
+				"nodes": [
+					{
+						"id": "evt",
+						"type": "hotspot_event",
+						"pos": [
+							0,
+							0
+						]
+					},
+					{
+						"id": "show",
+						"type": "show_text",
+						"pos": [
+							320,
+							0
+						],
+						"table": "window_description"
+					},
+					{
+						"id": "end",
+						"type": "end",
+						"pos": [
+							640,
+							0
+						]
+					}
+				],
+				"edges": [
+					{
+						"from": "evt",
+						"from_pin": "exec",
+						"to": "show",
+						"to_pin": "exec"
+					},
+					{
+						"from": "show",
+						"from_pin": "exec",
+						"to": "end",
+						"to_pin": "exec"
+					}
+				]
+			},
+			"mode": "object",
+			"description": "一扇被雨水糊住的窗。",
+			"content": "你靠近窗户。",
+			"states": [
+				{
+					"if": [
+						[
+							"unlocked",
+							"listen",
+							"==",
+							true
+						]
+					],
+					"text": "你贴近玻璃。雨幕深处，公路方向有一盏车灯亮了一下，又灭了。"
+				},
+				{
+					"default": true,
+					"text": "雨还没下，云压得很低。公路方向泛着不正常的白光。"
+				}
+			]
+		},
+		"coat": {
+			"label": "外套",
+			"graph": {
+				"nodes": [
+					{
+						"id": "evt",
+						"type": "hotspot_event",
+						"pos": [
+							0,
+							0
+						]
+					},
+					{
+						"id": "lit",
+						"type": "literal",
+						"pos": [
+							0,
+							180
+						],
+						"value": "coat_description"
+					},
+					{
+						"id": "call",
+						"type": "function_call",
+						"pos": [
+							220,
+							180
+						],
+						"function": "describe"
+					},
+					{
+						"id": "desc",
+						"type": "show_text",
+						"pos": [
+							440,
+							0
+						]
+					},
+					{
+						"id": "br_found",
+						"type": "branch",
+						"pos": [
+							440,
+							180
+						],
+						"condition": [
+							[
+								"flag",
+								"home_found_keys",
+								"==",
+								true
+							]
+						]
+					},
+					{
+						"id": "br_spot",
+						"type": "branch",
+						"pos": [
+							660,
+							180
+						],
+						"condition": [
+							[
+								"flag",
+								"home_investigated_spot",
+								"==",
+								true
+							]
+						]
+					},
+					{
+						"id": "br_click",
+						"type": "branch",
+						"pos": [
+							880,
+							180
+						],
+						"condition": [
+							[
+								"flag",
+								"coat_first_click",
+								"==",
+								true
+							]
+						]
+					},
+					{
+						"id": "set_click",
+						"type": "set_flag",
+						"pos": [
+							1100,
+							180
+						],
+						"kind": "flag",
+						"name": "coat_first_click",
+						"op": "set",
+						"value": true
+					},
+					{
+						"id": "show_key",
+						"type": "show_text",
+						"pos": [
+							1100,
+							0
+						],
+						"text": "指尖碰到金属的凉意——车钥匙。"
+					},
+					{
+						"id": "set_key",
+						"type": "set_flag",
+						"pos": [
+							1320,
+							0
+						],
+						"kind": "flag",
+						"name": "home_found_keys",
+						"op": "set",
+						"value": true
+					},
+					{
+						"id": "talk",
+						"type": "play_dialogue",
+						"pos": [
+							1540,
+							0
+						],
+						"entry": ""
+					},
+					{
+						"id": "end_found",
+						"type": "end",
+						"pos": [
+							660,
+							0
+						]
+					},
+					{
+						"id": "end_spot",
+						"type": "end",
+						"pos": [
+							880,
+							0
+						]
+					},
+					{
+						"id": "end_click",
+						"type": "end",
+						"pos": [
+							1320,
+							180
+						]
+					},
+					{
+						"id": "end_key",
+						"type": "end",
+						"pos": [
+							1760,
+							0
+						]
+					}
+				],
+				"edges": [
+					{
+						"from": "evt",
+						"from_pin": "exec",
+						"to": "desc",
+						"to_pin": "exec"
+					},
+					{
+						"from": "lit",
+						"from_pin": "value",
+						"to": "call",
+						"to_pin": "table"
+					},
+					{
+						"from": "call",
+						"from_pin": "text",
+						"to": "desc",
+						"to_pin": "text"
+					},
+					{
+						"from": "desc",
+						"from_pin": "exec",
+						"to": "br_found",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_found",
+						"from_pin": "true",
+						"to": "end_found",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_found",
+						"from_pin": "false",
+						"to": "br_spot",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_spot",
+						"from_pin": "false",
+						"to": "end_spot",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_spot",
+						"from_pin": "true",
+						"to": "br_click",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_click",
+						"from_pin": "false",
+						"to": "set_click",
+						"to_pin": "exec"
+					},
+					{
+						"from": "set_click",
+						"from_pin": "exec",
+						"to": "end_click",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_click",
+						"from_pin": "true",
+						"to": "show_key",
+						"to_pin": "exec"
+					},
+					{
+						"from": "show_key",
+						"from_pin": "exec",
+						"to": "set_key",
+						"to_pin": "exec"
+					},
+					{
+						"from": "set_key",
+						"from_pin": "exec",
+						"to": "talk",
+						"to_pin": "exec"
+					},
+					{
+						"from": "talk",
+						"from_pin": "exec",
+						"to": "end_key",
+						"to_pin": "exec"
+					}
+				]
+			},
+			"requires_skill": "侦查",
+			"unlocked_text": "外套（口袋）",
+			"mode": "object",
+			"description": "外套搭在衣架上。",
+			"content": "你摸了摸外套。",
+			"states": [
+				{
+					"if": [
+						[
+							"flag",
+							"home_found_keys",
+							"==",
+							true
+						]
+					],
+					"text": "口袋已经空了。"
+				},
+				{
+					"if": [
+						[
+							"flag",
+							"coat_first_click",
+							"==",
+							true
+						]
+					],
+					"text": "指尖碰到金属的凉意——车钥匙。",
+					"actions": [
+						{
+							"type": "set_flag",
+							"kind": "flag",
+							"name": "home_found_keys",
+							"op": "set",
+							"value": true
+						},
+						{
+							"type": "play_dialogue",
+							"entry": ""
+						}
+					]
+				},
+				{
+					"if": [
+						[
+							"flag",
+							"home_investigated_spot",
+							"==",
+							true
+						]
+					],
+					"text": "你的外套搭在衣架上，右边口袋鼓着一小块。",
+					"actions": [
+						{
+							"type": "set_flag",
+							"kind": "flag",
+							"name": "coat_first_click",
+							"op": "set",
+							"value": true
+						}
+					]
+				},
+				{
+					"default": true,
+					"text": "外套搭在衣架上。你只是扫了一眼，没有细看。"
+				}
+			]
+		},
+		"shoe": {
+			"label": "鞋柜",
+			"graph": {
+				"nodes": [
+					{
+						"id": "evt",
+						"type": "hotspot_event",
+						"pos": [
+							0,
+							0
+						]
+					},
+					{
+						"id": "show",
+						"type": "show_text",
+						"pos": [
+							320,
+							0
+						],
+						"table": "shoe_description"
+					},
+					{
+						"id": "end",
+						"type": "end",
+						"pos": [
+							640,
+							0
+						]
+					}
+				],
+				"edges": [
+					{
+						"from": "evt",
+						"from_pin": "exec",
+						"to": "show",
+						"to_pin": "exec"
+					},
+					{
+						"from": "show",
+						"from_pin": "exec",
+						"to": "end",
+						"to_pin": "exec"
+					}
+				]
+			},
+			"mode": "object",
+			"description": "门口的鞋柜。",
+			"content": "你蹲下看了看鞋柜。",
+			"states": [
+				{
+					"default": true,
+					"text": "一串备用钥匙，几双沾泥的鞋。车钥匙不在。"
+				}
+			]
+		},
+		"sofa": {
+			"label": "沙发",
+			"graph": {
+				"nodes": [
+					{
+						"id": "evt",
+						"type": "hotspot_event",
+						"pos": [
+							0,
+							0
+						]
+					},
+					{
+						"id": "show",
+						"type": "show_text",
+						"pos": [
+							320,
+							0
+						],
+						"table": "sofa_description"
+					},
+					{
+						"id": "end",
+						"type": "end",
+						"pos": [
+							640,
+							0
+						]
+					}
+				],
+				"edges": [
+					{
+						"from": "evt",
+						"from_pin": "exec",
+						"to": "show",
+						"to_pin": "exec"
+					},
+					{
+						"from": "show",
+						"from_pin": "exec",
+						"to": "end",
+						"to_pin": "exec"
+					}
+				]
+			},
+			"mode": "object",
+			"description": "一张旧沙发。",
+			"content": "你拍了拍沙发。",
+			"states": [
+				{
+					"default": true,
+					"text": "毯子皱成一团。你昨晚大概又睡在这里。"
+				}
+			]
+		},
+		"table": {
+			"label": "茶几",
+			"graph": {
+				"nodes": [
+					{
+						"id": "evt",
+						"type": "hotspot_event",
+						"pos": [
+							0,
+							0
+						]
+					},
+					{
+						"id": "show",
+						"type": "show_text",
+						"pos": [
+							320,
+							0
+						],
+						"table": "table_description"
+					},
+					{
+						"id": "end",
+						"type": "end",
+						"pos": [
+							640,
+							0
+						]
+					}
+				],
+				"edges": [
+					{
+						"from": "evt",
+						"from_pin": "exec",
+						"to": "show",
+						"to_pin": "exec"
+					},
+					{
+						"from": "show",
+						"from_pin": "exec",
+						"to": "end",
+						"to_pin": "exec"
+					}
+				]
+			},
+			"mode": "object",
+			"description": "客厅的茶几。",
+			"content": "你看了看茶几。",
+			"states": [
+				{
+					"default": true,
+					"text": "凉透的咖啡、没洗的杯子、几张缴费单。你最近确实没怎么收拾。"
+				}
+			]
+		},
+		"desk": {
+			"label": "书桌",
+			"mode": "object",
+			"description": "",
+			"content": "一张桌子，上面有你昨天买的可乐",
+			"states": [
+				{
+					"if": [
+						[
+							"flag",
+							"cola_taken",
+							"==",
+							false
+						]
+					],
+					"text": "一张桌子，上面有你昨天买的可乐",
+					"actions": [
+						{
+							"type": "set_flag",
+							"kind": "flag",
+							"name": "cola_taken",
+							"op": "set",
+							"value": true
+						}
+					]
+				},
+				{
+					"if": [
+						[
+							"flag",
+							"cola_taken",
+							"==",
+							true
+						]
+					],
+					"text": "一张桌子"
+				}
+			],
+			"graph": {
+				"nodes": [
+					{
+						"id": "evt",
+						"type": "hotspot_event",
+						"pos": [
+							0,
+							0
+						]
+					},
+					{
+						"id": "end",
+						"type": "end",
+						"pos": [
+							320,
+							0
+						]
+					}
+				],
+				"edges": [
+					{
+						"from": "evt",
+						"from_pin": "exec",
+						"to": "end",
+						"to_pin": "exec"
+					}
+				]
+			}
+		},
+		"drawer": {
+			"label": "抽屉",
+			"graph": {
+				"nodes": [
+					{
+						"id": "evt",
+						"type": "hotspot_event",
+						"pos": [
+							0,
+							0
+						]
+					},
+					{
+						"id": "show",
+						"type": "show_text",
+						"pos": [
+							320,
+							0
+						],
+						"table": "drawer_description"
+					},
+					{
+						"id": "end",
+						"type": "end",
+						"pos": [
+							640,
+							0
+						]
+					}
+				],
+				"edges": [
+					{
+						"from": "evt",
+						"from_pin": "exec",
+						"to": "show",
+						"to_pin": "exec"
+					},
+					{
+						"from": "show",
+						"from_pin": "exec",
+						"to": "end",
+						"to_pin": "exec"
+					}
+				]
+			},
+			"requires_skill": "侦查",
+			"initially_hidden": true,
+			"mode": "object",
+			"description": "书桌抽屉。",
+			"content": "你拉开抽屉。",
+			"states": [
+				{
+					"default": true,
+					"text": "抽屉里有一张旧照片，背面写着日期。你不想现在看。"
+				}
+			]
+		},
+		"machine": {
+			"label": "答录机",
+			"graph": {
+				"nodes": [
+					{
+						"id": "evt",
+						"type": "hotspot_event",
+						"pos": [
+							0,
+							0
+						]
+					},
+					{
+						"id": "desc",
+						"type": "show_text",
+						"pos": [
+							320,
+							0
+						],
+						"table": "machine_description"
+					},
+					{
+						"id": "br_heard",
+						"type": "branch",
+						"pos": [
+							640,
+							0
+						],
+						"condition": [
+							[
+								"flag",
+								"home_heard_message",
+								"==",
+								true
+							]
+						]
+					},
+					{
+						"id": "br_unlocked",
+						"type": "branch",
+						"pos": [
+							860,
+							0
+						],
+						"condition": [
+							[
+								"flag",
+								"home_investigated_listen",
+								"==",
+								true
+							]
+						]
+					},
+					{
+						"id": "talk",
+						"type": "play_dialogue",
+						"pos": [
+							1080,
+							0
+						],
+						"entry": ""
+					},
+					{
+						"id": "set_heard",
+						"type": "set_flag",
+						"pos": [
+							1300,
+							0
+						],
+						"kind": "flag",
+						"name": "home_heard_message",
+						"op": "set",
+						"value": true
+					},
+					{
+						"id": "end_heard",
+						"type": "end",
+						"pos": [
+							860,
+							180
+						]
+					},
+					{
+						"id": "end_unlocked",
+						"type": "end",
+						"pos": [
+							1080,
+							180
+						]
+					},
+					{
+						"id": "end_talk",
+						"type": "end",
+						"pos": [
+							1520,
+							0
+						]
+					}
+				],
+				"edges": [
+					{
+						"from": "evt",
+						"from_pin": "exec",
+						"to": "desc",
+						"to_pin": "exec"
+					},
+					{
+						"from": "desc",
+						"from_pin": "exec",
+						"to": "br_heard",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_heard",
+						"from_pin": "true",
+						"to": "end_heard",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_heard",
+						"from_pin": "false",
+						"to": "br_unlocked",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_unlocked",
+						"from_pin": "false",
+						"to": "end_unlocked",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_unlocked",
+						"from_pin": "true",
+						"to": "talk",
+						"to_pin": "exec"
+					},
+					{
+						"from": "talk",
+						"from_pin": "exec",
+						"to": "set_heard",
+						"to_pin": "exec"
+					},
+					{
+						"from": "set_heard",
+						"from_pin": "exec",
+						"to": "end_talk",
+						"to_pin": "exec"
+					}
+				]
+			},
+			"requires_skill": "聆听",
+			"unlocked_text": "答录机（播放）",
+			"mode": "object",
+			"description": "一台旧答录机。",
+			"content": "你按下了答录机。",
+			"states": [
+				{
+					"if": [
+						[
+							"flag",
+							"home_heard_message",
+							"==",
+							true
+						]
+					],
+					"text": "留言已经听完了。"
+				},
+				{
+					"if": [
+						[
+							"unlocked",
+							"listen",
+							"==",
+							true
+						]
+					],
+					"text": "电话答录机。红灯在闪，里面有磁带转动的声音。",
+					"actions": [
+						{
+							"type": "play_dialogue",
+							"entry": ""
+						},
+						{
+							"type": "set_flag",
+							"kind": "flag",
+							"name": "home_heard_message",
+							"op": "set",
+							"value": true
+						}
+					]
+				},
+				{
+					"default": true,
+					"text": "红灯在闪，但你听不清里面有没有声音。"
+				}
+			]
+		},
+		"door": {
+			"label": "门",
+			"graph": {
+				"nodes": [
+					{
+						"id": "evt",
+						"type": "hotspot_event",
+						"pos": [
+							0,
+							0
+						]
+					},
+					{
+						"id": "br_keys",
+						"type": "branch",
+						"pos": [
+							320,
+							0
+						],
+						"condition": [
+							[
+								"flag",
+								"home_found_keys",
+								"==",
+								true
+							]
+						]
+					},
+					{
+						"id": "br_heard",
+						"type": "branch",
+						"pos": [
+							540,
+							0
+						],
+						"condition": [
+							[
+								"flag",
+								"home_heard_message",
+								"==",
+								true
+							]
+						]
+					},
+					{
+						"id": "show_locked",
+						"type": "show_text",
+						"pos": [
+							540,
+							180
+						],
+						"text": "门锁着。车钥匙还没找到。"
+					},
+					{
+						"id": "show_listen",
+						"type": "show_text",
+						"pos": [
+							760,
+							180
+						],
+						"text": "你握住了钥匙。答录机的红灯还在闪，像是在提醒你什么。"
+					},
+					{
+						"id": "talk",
+						"type": "play_dialogue",
+						"pos": [
+							760,
+							0
+						],
+						"entry": ""
+					},
+					{
+						"id": "leave",
+						"type": "leave_scene",
+						"pos": [
+							980,
+							0
+						]
+					},
+					{
+						"id": "end_locked",
+						"type": "end",
+						"pos": [
+							760,
+							360
+						]
+					},
+					{
+						"id": "end_listen",
+						"type": "end",
+						"pos": [
+							980,
+							360
+						]
+					}
+				],
+				"edges": [
+					{
+						"from": "evt",
+						"from_pin": "exec",
+						"to": "br_keys",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_keys",
+						"from_pin": "false",
+						"to": "show_locked",
+						"to_pin": "exec"
+					},
+					{
+						"from": "show_locked",
+						"from_pin": "exec",
+						"to": "end_locked",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_keys",
+						"from_pin": "true",
+						"to": "br_heard",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_heard",
+						"from_pin": "false",
+						"to": "show_listen",
+						"to_pin": "exec"
+					},
+					{
+						"from": "show_listen",
+						"from_pin": "exec",
+						"to": "end_listen",
+						"to_pin": "exec"
+					},
+					{
+						"from": "br_heard",
+						"from_pin": "true",
+						"to": "talk",
+						"to_pin": "exec"
+					},
+					{
+						"from": "talk",
+						"from_pin": "exec",
+						"to": "leave",
+						"to_pin": "exec"
+					}
+				]
+			},
+			"mode": "object",
+			"description": "一扇旧木门。",
+			"content": "你握住了门把手。",
+			"states": [
+				{
+					"if": [
+						[
+							"flag",
+							"home_found_keys",
+							"==",
+							false
+						]
+					],
+					"text": "门锁着。车钥匙还没找到。"
+				},
+				{
+					"if": [
+						[
+							"flag",
+							"home_heard_message",
+							"==",
+							false
+						]
+					],
+					"text": "你握住了钥匙。答录机的红灯还在闪，像是在提醒你什么。"
+				},
+				{
+					"default": true,
+					"text": "门锁着，但你已经握住了钥匙。",
+					"actions": [
+						{
+							"type": "play_dialogue",
+							"entry": ""
+						},
+						{
+							"type": "leave_scene"
+						}
+					]
+				}
+			]
+		}
+	},
+	"functions": {
+		"describe": {
+			"inputs": [
+				{
+					"name": "table"
+				}
+			],
+			"outputs": [
+				{
+					"name": "text"
+				}
+			],
+			"graph": {
+				"nodes": [
+					{
+						"id": "entry",
+						"type": "function_entry",
+						"pos": [
+							0,
+							0
+						]
+					},
+					{
+						"id": "state",
+						"type": "get_state_text",
+						"pos": [
+							240,
+							0
+						]
+					},
+					{
+						"id": "ret",
+						"type": "function_return",
+						"pos": [
+							480,
+							0
+						]
+					}
+				],
+				"edges": [
+					{
+						"from": "entry",
+						"from_pin": "table",
+						"to": "state",
+						"to_pin": "table"
+					},
+					{
+						"from": "state",
+						"from_pin": "text",
+						"to": "ret",
+						"to_pin": "text"
+					}
+				]
+			}
+		}
+	},
+	"state_tables": {
+		"window_description": [
+			{
+				"if": [
+					[
+						"unlocked",
+						"listen",
+						"==",
+						true
+					]
+				],
+				"text": "你贴近玻璃。雨幕深处，公路方向有一盏车灯亮了一下，又灭了。"
+			},
+			{
+				"default": "雨还没下，云压得很低。公路方向泛着不正常的白光。"
+			}
+		],
+		"coat_description": [
+			{
+				"if": [
+					[
+						"flag",
+						"home_found_keys",
+						"==",
+						true
+					]
+				],
+				"text": "口袋已经空了。"
+			},
+			{
+				"if": [
+					[
+						"flag",
+						"home_investigated_spot",
+						"==",
+						true
+					]
+				],
+				"text": "你的外套搭在衣架上，右边口袋鼓着一小块。"
+			},
+			{
+				"default": "外套搭在衣架上。你只是扫了一眼，没有细看。"
+			}
+		],
+		"shoe_description": [
+			{
+				"default": "一串备用钥匙，几双沾泥的鞋。车钥匙不在。"
+			}
+		],
+		"sofa_description": [
+			{
+				"default": "毯子皱成一团。你昨晚大概又睡在这里。"
+			}
+		],
+		"table_description": [
+			{
+				"default": "凉透的咖啡、没洗的杯子、几张缴费单。你最近确实没怎么收拾。"
+			}
+		],
+		"desk_description": [
+			{
+				"default": "桌上摊着没交的账单和一支没盖笔帽的笔。"
+			}
+		],
+		"drawer_description": [
+			{
+				"default": "抽屉里有一张旧照片，背面写着日期。你不想现在看。"
+			}
+		],
+		"machine_description": [
+			{
+				"if": [
+					[
+						"flag",
+						"home_heard_message",
+						"==",
+						true
+					]
+				],
+				"text": "留言已经听完了。"
+			},
+			{
+				"if": [
+					[
+						"unlocked",
+						"listen",
+						"==",
+						true
+					]
+				],
+				"text": "电话答录机。红灯在闪，里面有磁带转动的声音。"
+			},
+			{
+				"default": "红灯在闪，但你听不清里面有没有声音。"
+			}
+		],
+		"door_description": [
+			{
+				"if": [
+					[
+						"flag",
+						"home_found_keys",
+						"==",
+						false
+					]
+				],
+				"text": "门锁着。车钥匙还没找到。"
+			},
+			{
+				"if": [
+					[
+						"flag",
+						"home_heard_message",
+						"==",
+						false
+					]
+				],
+				"text": "你握住了钥匙。答录机的红灯还在闪，像是在提醒你什么。"
+			},
+			{
+				"default": "门锁着，但你已经握住了钥匙。"
+			}
+		]
+	},
+	"meta": {
+		"story_path": "res://Text/Accidental discharge of firearms.json",
+		"home_dialogue_path": "res://Text/Accidental home.json",
+		"door_transition_text": "你抓起钥匙，推开门。闷热的夜风扑面而来，远处传来一声闷雷。",
+		"check_bonus": 1,
+		"objectives": {
+			"initial": "检查房间，找到车钥匙",
+			"after_message": "找到车钥匙，准备出门",
+			"after_keys": "点击门，离开家"
+		},
+		"tips": {
+			"initial": "点击房间里的物件进行观察。按 Tab 使用主动检定。",
+			"spot_success": "你注意到外套右边口袋鼓着，书桌抽屉也有一道新划痕。",
+			"listen_success": "你听见答录机里有磁带转动声，窗外也有细响。"
+		}
+	}
+}

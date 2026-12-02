@@ -419,18 +419,15 @@
 			"content": "一张桌子，上面有你昨天买的可乐",
 			"states": [
 				{
-					"if": [["flag", "kele", "==", true]],
+					"if": [["flag", "cola_taken", "==", false]],
 					"text": "一张桌子，上面有你昨天买的可乐",
 					"actions": [
-						{"type": "set_flag", "kind": "flag", "name": "kele", "op": "set", "value": false}
+						{"type": "set_flag", "kind": "flag", "name": "cola_taken", "op": "set", "value": true}
 					]
 				},
 				{
-					"if": [["flag", "kele", "==", false]],
-					"text": "一张桌子",
-					"actions": [
-						{"type": "set_flag", "kind": "flag", "name": "kele", "op": "set", "value": true}
-					]
+					"if": [["flag", "cola_taken", "==", true]],
+					"text": "一张桌子"
 				}
 			]
 		},

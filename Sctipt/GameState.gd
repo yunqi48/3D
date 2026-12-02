@@ -15,6 +15,9 @@ const RulesScript = preload("res://Sctipt/CoC/CoCRules.gd")
 ## 检定结束时发出，表现层（结果卡/3D 骰子）只监听这个信号。
 signal check_resolved(result: Dictionary)
 
+## 任一剧情变量发生变化时发出，供场景表现刷新。
+signal state_changed(var_name: String, old_value, new_value)
+
 ## 由 CharacterDB 注入；测试可替换成固定角色卡。
 var sheet_provider: Callable
 
@@ -221,6 +224,7 @@ func _set_var(var_name: String, value) -> void:
 	var old = vars.get(var_name, null)
 	vars[var_name] = value
 	if old != value:
+		state_changed.emit(var_name, old, value)
 		var dbg := get_node_or_null("/root/Debug") if is_inside_tree() else null
 		if dbg != null and dbg.has_method("log_change"):
 			dbg.log_change(var_name, old, value, "GameState")

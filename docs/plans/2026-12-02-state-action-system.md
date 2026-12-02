@@ -1047,16 +1047,26 @@ git commit -m "docs: update state system data map and plan progress"
 
 ## 2. 第一版完成标准
 
-- [ ] `tests/test_state_database.gd` 覆盖变量选项接口。
-- [ ] `tests/test_action_registry.gd` 覆盖动作校验。
-- [ ] `tests/test_interaction_validator.gd` 覆盖 `states[].actions[]` 校验。
-- [ ] `tests/test_state_selector.gd` 覆盖变量下拉。
-- [ ] `tests/test_game_state.gd` 覆盖 `state_changed`。
-- [ ] 物品编辑器可以用下拉选择变量，不再手输。
-- [ ] 点击书桌设置 `cola_taken=true`，描述立即刷新为“一张桌子”。
-- [ ] `tests/run_tests.gd` 全部通过，`failures=0`。
-- [ ] `docs/DATA_MAP.md` 与实际代码一致。
-- [ ] `docs/audits/2026-12-02-state-system-audit.md` 的 P0 缺口全部关闭。
+- [x] `tests/test_state_database.gd` 覆盖变量选项接口。
+- [x] `tests/test_action_registry.gd` 覆盖动作校验。
+- [x] `tests/test_interaction_validator.gd` 覆盖 `states[].actions[]` 校验。
+- [x] `tests/test_state_selector.gd` 覆盖变量下拉。
+- [x] `tests/test_game_state.gd` 覆盖 `state_changed`。
+- [x] 物品编辑器可以用下拉选择变量，不再手输。
+- [x] 点击书桌设置 `cola_taken=true`，描述立即刷新为“一张桌子”。
+- [x] `tests/run_tests.gd` 全部通过，`failures=0`。
+- [x] `docs/DATA_MAP.md` 与实际代码一致。
+- [x] `docs/audits/2026-12-02-state-system-audit.md` 的 P0 缺口全部关闭。
+
+最终验证（2026-12-02）：
+
+```text
+checks=529 failures=0
+ALL TESTS PASSED
+```
+
+书桌/可乐实机数据 headless 验证：初始 `cola_taken=false`，点击书桌后立即变为 `true`，
+对话框文本直接刷新为“一张桌子”；再次点击保持“一张桌子”。
 
 ---
 

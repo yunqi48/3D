@@ -56,3 +56,27 @@ func run(t) -> void:
 	t.expect_has_issue(issues, "no_event_node", "缺少事件节点")
 	t.expect_has_issue(issues, "bad_condition_type", "非法条件类型")
 	t.expect_has_issue(issues, "bad_condition_op", "非法条件运算符")
+
+	var bad_action := {
+		"hotspots": {
+			"desk": {
+				"mode": "object",
+				"states": [{"default": true, "text": "x", "actions": [
+					{"type": "set_flag", "kind": "flag", "name": "", "op": "set", "value": true}
+				]}]
+			}
+		}
+	}
+	t.expect_has_issue(VALIDATOR.validate(bad_action), "action_no_variable", "校验缺少变量名")
+
+	var bad_op := {
+		"hotspots": {
+			"desk": {
+				"mode": "object",
+				"states": [{"default": true, "text": "x", "actions": [
+					{"type": "set_flag", "kind": "flag", "name": "x", "op": "add", "value": true}
+				]}]
+			}
+		}
+	}
+	t.expect_has_issue(VALIDATOR.validate(bad_op), "bad_action_op", "校验非法操作")

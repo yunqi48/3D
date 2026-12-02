@@ -4,6 +4,7 @@ extends RefCounted
 ## 物品/交互数据的基础结构校验：节点 ID、节点类型、连线目标、事件节点、条件格式。
 ## 不做运行时语义模拟，只保证图能稳定编辑和被解释器加载。
 
+const ACTIONS := preload("res://addons/narrative_editor/Core/ActionRegistry.gd")
 const CONDITION_TYPES := ["flag", "num", "str", "unlocked", "skill", "stat"]
 const OPS := ["==", "!=", ">", "<", ">=", "<="]
 
@@ -29,6 +30,14 @@ static func validate(data: Dictionary) -> Array:
 					var row = states[i]
 					if row is Dictionary:
 						_validate_conditions(row.get("if", []), "%s/state%d" % [target, i + 1], issues)
+						var actions = row.get("actions", [])
+						if actions is Array:
+							for action in actions:
+								for issue in ACTIONS.validate(action):
+									_add(issues, str(issue.get("level", "error")),
+										str(issue.get("code", "bad_action")),
+										"%s/state%d" % [target, i + 1],
+										str(issue.get("message", "")))
 
 	var functions = data.get("functions", {})
 	if functions is Dictionary:

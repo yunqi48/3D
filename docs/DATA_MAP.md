@@ -13,9 +13,9 @@ Text/
   tutorial_home_scene.json         旧版场景交互数据（仅旧编辑器使用，运行时不再读取）
   GlobalStates.json                全局变量定义（空）
   States/
-    Bunker.json                    Bunker 场景变量定义
-    Accidental.json                Accidental 场景变量定义（空）
-    accidental_home.json           accidental_home 场景变量定义（当前只有 kele）
+	Bunker.json                    Bunker 场景变量定义
+	Accidental.json                Accidental 场景变量定义（空）
+	accidental_home.json           accidental_home 场景变量定义（当前只有 cola_taken）
   Text.json                        Bunker 主线对话（63 条）
   Accidental home.json             教程室内对话（6 条）
   Accidental discharge of firearms.json  出门后剧情对话（3 条）
@@ -90,13 +90,13 @@ __start__ → accidental_home → Accidental → __end__
   "initially_hidden": false,
   "unlocked_text": "解锁后按钮文字",
   "states": [
-    {
-      "if": [["flag", "kele", "==", false]],
-      "text": "一张桌子",
-      "actions": [
-        {"type": "set_flag", "kind": "flag", "name": "kele", "op": "set", "value": true}
-      ]
-    }
+	{
+	  "if": [["flag", "kele", "==", false]],
+	  "text": "一张桌子",
+	  "actions": [
+		{"type": "set_flag", "kind": "flag", "name": "kele", "op": "set", "value": true}
+	  ]
+	}
   ],
   "graph": { "nodes": [], "edges": [] }
 }
@@ -151,7 +151,7 @@ __start__ → accidental_home → Accidental → __end__
   "version": 1,
   "scene_id": "accidental_home",
   "variables": [
-    {"name": "kele", "type": "flag", "default": false, "description": ""}
+	{"name": "kele", "type": "flag", "default": false, "description": ""}
   ]
 }
 ```
@@ -219,11 +219,11 @@ Scenes.json
 │   ├─ dialogue → Text/Accidental discharge of firearms.json
 │   └─ states   → Text/States/Accidental.json
 └─ accidental_home
-    ├─ dialogue     → Text/Accidental home.json
-    ├─ interactions → Text/tutorial_home_interactions.json
-    │                  └─ meta.home_dialogue_path → Text/Accidental home.json
-    │                  └─ meta.story_path        → Text/Accidental discharge of firearms.json
-    └─ states       → Text/States/accidental_home.json
+	├─ dialogue     → Text/Accidental home.json
+	├─ interactions → Text/tutorial_home_interactions.json
+	│                  └─ meta.home_dialogue_path → Text/Accidental home.json
+	│                  └─ meta.story_path        → Text/Accidental discharge of firearms.json
+	└─ states       → Text/States/accidental_home.json
 ```
 
 运行时：
@@ -271,19 +271,29 @@ main.tscn (use_scene_flow = true)
   - `apply_effects(effects)`：统一执行状态修改
   - `apply_state_defaults(scene_id, states_path)`：进入场景时补齐默认值
   - `_set_var(name, value)`：写入并触发 Debug 日志
+  - `state_changed(var_name, old_value, new_value)`：任一变量变化时发出，供场景表现刷新
 - `Sctipt/SceneInteraction/InteractionRunner.gd`
   - 物件模式 `_run_next_action()`：执行 `set_flag` 等动作
   - 图模式 `_apply_effects()`：执行节点级 `set_flag`
 - `Dode/mainpanle.gd`
   - 对话节点/选项的 `set` 效果也走 `GameState.apply_effects()`
+- `Dode/tutorial_home.gd`
+  - 监听 `GameState.state_changed`，动作执行后刷新当前物件描述
 
 ### 编辑器
 
 - 物品页：`addons/dialogue_graph/scene_interaction_panel.gd`
   - `_build_set_flag_editors()` / `_build_set_flag_editor()`：结构化状态修改动作
   - 字段：类型（flag/num/str）、变量名、操作（set/add/toggle）、值
+  - `set_state_variables()`：由工作区注入状态页的变量列表，变量名改为下拉选择
 - 状态页：`addons/narrative_editor/SceneWorkspace/StateEditor/StateEditor.gd`
-  - 变量定义、默认值、作用域、引用扫描
+  - 变量定义、默认值、作用域、引用扫描；`variable_options()` 供其他编辑器读取
+- 动作元数据：`addons/narrative_editor/Core/ActionRegistry.gd`
+  - 第一版 `set_flag` 的类型/操作/默认值与参数校验
+- 变量下拉：`addons/narrative_editor/Shared/StateSelector.gd`
+  - 物品/对话编辑器共用的变量选择控件
+- 校验：`addons/narrative_editor/Core/InteractionValidator.gd`
+  - 现在会校验 `states[].actions[]`，复用 `ActionRegistry`
 - 条件编辑器：`addons/narrative_editor/Shared/ConditionEditor.gd`
   - 支持 `flag / num / str / unlocked / skill / stat`
 
@@ -296,7 +306,7 @@ main.tscn (use_scene_flow = true)
 ## 11. 当前已知限制
 
 - 物品页的状态修改动作目前只支持 `flag / num / str`，`check` 类型仍需要手写或走技能检定动作。
-- 变量名是手输的，没有从「状态」页变量列表做下拉选择。
+- 物品页的变量名已改为从「状态」页变量列表下拉选择；对话编辑器的 `set` 效果仍是手输（P1）。
 - 状态修改动作没有“条件式修改”（例如只在某条件下才设置），需要放在状态条件里。
 - 状态表（`state_tables`）仍留在交互文件，不在 `Text/States/`。
 - 旧版 `tutorial_home_scene.json` 仍保留，容易和 `tutorial_home_interactions.json` 混淆。

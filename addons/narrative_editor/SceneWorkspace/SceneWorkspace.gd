@@ -160,6 +160,7 @@ func set_context(ctx) -> void:
 		_interaction_editor.open_file(interaction_path)
 	if _state_editor != null:
 		_state_editor.set_context(ctx)
+	_sync_interaction_state_variables()
 	_switch_tab(0)
 	_update_undo_buttons()
 
@@ -303,6 +304,13 @@ func _on_tab_changed(index: int) -> void:
 func _on_editor_history_changed() -> void:
 	_update_undo_buttons()
 	_refresh_active_tab_status()
+	_sync_interaction_state_variables()
+
+
+## 把状态页的变量定义注入物品编辑器，供变量下拉使用。
+func _sync_interaction_state_variables() -> void:
+	if _interaction_editor != null and _interaction_editor.has_method("set_state_variables"):
+		_interaction_editor.set_state_variables(_state_editor.variable_options())
 
 
 ## 状态栏显示当前标签页是否还有未保存修改，避免改完没保存就去运行游戏。

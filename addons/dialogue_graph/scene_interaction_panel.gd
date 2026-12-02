@@ -9,6 +9,7 @@ signal history_changed
 const Graph = preload("res://Sctipt/SceneInteraction/SceneInteractionGraph.gd")
 const NodeScript = preload("res://addons/dialogue_graph/scene_interaction_node.gd")
 const CONDITION_EDITOR := preload("res://addons/narrative_editor/Shared/ConditionEditor.gd")
+const STATE_SELECTOR := preload("res://addons/narrative_editor/Shared/StateSelector.gd")
 const JSON_SERVICE := preload("res://addons/narrative_editor/Core/JsonService.gd")
 const HISTORY := preload("res://addons/narrative_editor/Core/HistoryManager.gd")
 const VALIDATOR := preload("res://addons/narrative_editor/Core/InteractionValidator.gd")
@@ -33,6 +34,7 @@ var selected_node := ""
 ## 工作区可以关闭默认加载，改用 SceneContext 提供的场景文件。
 var auto_load_default := true
 var _saved_snapshot := ""
+var _state_variables: Array = []
 var _history
 var _applying_history := false
 
@@ -406,6 +408,15 @@ func _save() -> bool:
 		return true
 	_status.text = "保存失败"
 	return false
+
+
+## 由 SceneWorkspace 注入当前场景可用的变量定义。
+func set_state_variables(list: Array) -> void:
+	_state_variables = list.duplicate(true)
+	if current_kind == "hotspot":
+		var hs: Dictionary = data.get("hotspots", {}).get(current_id, {})
+		if str(hs.get("mode", "")) == "object":
+			_build_object_inspector()
 
 
 ## 工作区接入：加载指定场景的交互文件；空路径显示未配置状态。
@@ -1025,17 +1036,33 @@ func _build_set_flag_editor(row: Dictionary, index: int, action: Dictionary, act
 
 	var name_row := HBoxContainer.new()
 	box.add_child(name_row)
-	var name_label := Label.new()
-	name_label.text = "变量名"
-	name_label.custom_minimum_size = Vector2(110, 0)
-	name_row.add_child(name_label)
-	var name_edit := LineEdit.new()
-	name_edit.text = str(action.get("name", ""))
-	name_edit.placeholder_text = "例如 kele"
-	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_edit.text_changed.connect(func(t: String) -> void:
-		_update_set_flag(row, index, "name", t.strip_edges(), actions_edit))
-	name_row.add_child(name_edit)
+	if _state_variables.is_empty():
+		var name_label := Label.new()
+		name_label.text = "变量名"
+		name_label.custom_minimum_size = Vector2(110, 0)
+		name_row.add_child(name_label)
+		var name_edit := LineEdit.new()
+		name_edit.text = str(action.get("name", ""))
+		name_edit.placeholder_text = "例如 cola_taken"
+		name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_edit.text_changed.connect(func(t: String) -> void:
+			_update_set_flag(row, index, "name", t.strip_edges(), actions_edit))
+		name_row.add_child(name_edit)
+	else:
+		var selector = STATE_SELECTOR.new()
+		selector.set_variables(_state_variables, str(action.get("name", "")))
+		selector.variable_selected.connect(func(var_name: String, var_type: String) -> void:
+			action["name"] = var_name
+			if SET_FLAG_KINDS.has(var_type):
+				action["kind"] = var_type
+				action["op"] = "set"
+				action["value"] = _set_flag_default_value(var_type)
+			var acts = row.get("actions", [])
+			if acts is Array:
+				_sync_actions_text(acts, actions_edit)
+			_mark_changed()
+			_build_object_inspector())
+		name_row.add_child(selector)
 
 	var op := str(action.get("op", "set"))
 	var ops: Array = SET_FLAG_OPS.get(kind, ["set"])

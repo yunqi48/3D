@@ -1,6 +1,7 @@
 extends RefCounted
 
 const DIRECTOR := preload("res://Sctipt/SceneDirector.gd")
+const FIXTURE := "res://tests/fixtures/tutorial_home_interactions.json"
 
 
 func run(t) -> void:
@@ -9,6 +10,7 @@ func run(t) -> void:
 	if packed == null:
 		return
 	var home = packed.instantiate()
+	home.set("interaction_path", FIXTURE)
 	home._ready()
 
 	t.expect_false(bool(GameState.vars.get("home_found_keys", false)), "初始没有车钥匙")
@@ -44,10 +46,19 @@ func run(t) -> void:
 	home.call("_on_hotspot", "machine")
 	t.expect_true(bool(GameState.vars.get("home_heard_message", false)), "听完留言")
 
+	# 点击书桌：先显示“有可乐”，动作设置 cola_taken=true 后同一帧刷新为“一张桌子”
+	GameState.vars["cola_taken"] = false
+	home.call("_on_hotspot", "desk")
+	t.expect_true(bool(GameState.vars.get("cola_taken", false)), "书桌点击设置 cola_taken")
+	var panel_node = home.get_node("DialoguePanel")
+	var speak: RichTextLabel = panel_node.get_node("DialogueBox/Margin/VBox/Line/SpeakText")
+	t.expect(speak.text, "一张桌子", "动作执行后描述立即刷新")
+
 	home.free()
 
 	# 场景流切换进入时，取走 pending 入口并开始播放
 	var home2 = packed.instantiate()
+	home2.set("interaction_path", FIXTURE)
 	DIRECTOR.pending_scene_id = "accidental_home"
 	DIRECTOR.pending_entry = "accidental_home.001"
 	home2._ready()

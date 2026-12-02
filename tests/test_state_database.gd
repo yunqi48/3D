@@ -44,4 +44,17 @@ func run(t) -> void:
 	t.expect_false(db.rename_variable("trust_level", "scene", "has_chip"), "不能与已有变量重名")
 	t.expect_false(db.rename_variable("trust_level", "scene", "  "), "不能改为空名")
 
+	# 统一变量选项：供物品/对话编辑器读取
+	var options: Array = db.variable_options()
+	t.expect_true(options.size() > 0, "变量选项列表")
+	var trust_option: Dictionary = {}
+	for opt in options:
+		if str(opt.get("name", "")) == "trust_level":
+			trust_option = opt
+			break
+	t.expect(trust_option.get("type"), "num", "变量选项包含类型")
+	t.expect(trust_option.get("scope"), "scene", "变量选项包含作用域")
+	t.expect(db.type_of("trust_level"), "num", "type_of")
+	t.expect(db.scope_of("trust_level"), "scene", "scope_of")
+
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PATH))
