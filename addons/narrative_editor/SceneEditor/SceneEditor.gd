@@ -162,6 +162,7 @@ func _build_ui() -> void:
 	_inspector.open_scene_requested.connect(_on_inspector_open_scene)
 	_inspector.transition_add_requested.connect(_on_transition_add_requested)
 	_inspector.transition_remove_requested.connect(_on_transition_remove_requested)
+	_inspector.transition_retargeted.connect(_on_transition_retargeted)
 
 	_delete_dialog = ConfirmationDialog.new()
 	_delete_dialog.title = "删除场景"
@@ -396,6 +397,12 @@ func _on_transition_add_requested(from_id: String, to_id: String) -> void:
 
 func _on_transition_remove_requested(from_id: String, to_id: String) -> void:
 	_on_transition_deleted(from_id, to_id)
+
+
+func _on_transition_retargeted(_from_id: String, _to_id: String) -> void:
+	_update_status()
+	# 目标改变会影响画布连线；延迟重建，避免在 Inspector 自己的信号回调里销毁控件。
+	call_deferred("_refresh_all")
 
 
 func _on_node_moved(scene_id: String, pos: Vector2) -> void:

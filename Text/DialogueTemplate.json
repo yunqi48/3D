@@ -11,7 +11,7 @@
 		"content": "台词正文。支持 [b]加粗[/b]、[color=#7fb3ff]带色文字[/color]。",
 		"links": "Bunker.002",
 		"set": [
-			["flag", "has_chip", "set", true],
+			["bool", "has_chip", "set", true],
 			["num", "trust", "add", 1]
 		],
 		"choices": [],
@@ -39,7 +39,7 @@
 				"text": "选项文案",
 				"links": "Bunker.004",
 				"if": [
-					["flag", "has_chip", "==", true],
+					["bool", "has_chip", "==", true],
 					["num", "trust", ">=", 1]
 				],
 				"set": [

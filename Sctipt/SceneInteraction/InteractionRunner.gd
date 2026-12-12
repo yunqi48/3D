@@ -6,9 +6,14 @@ extends Node
 
 const GraphScript = preload("res://Sctipt/SceneInteraction/SceneInteractionGraph.gd")
 const StateTableScript = preload("res://Sctipt/SceneInteraction/StateTable.gd")
+## 物件 content 与状态文本之间的停顿（秒）。
+## 只在实际场景树里生效；headless 测试里 runner 不在树中，会同步执行，便于断言。
+const OBJECT_TEXT_HOLD := 1.0
 
 signal show_text(text: String)
 signal play_dialogue(entry: String)
+## 带对话文件路径的独立对话（探索/多文件场景）。
+signal play_dialogue_file(path: String, entry: String)
 signal skill_check(skill: String, difficulty: String)
 signal unlock_hotspot(hotspot_id: String)
 signal change_transition(transition_id: String)
@@ -29,6 +34,8 @@ var _object_mode := false
 var _object_actions: Array = []
 var _object_index := 0
 var _object_pending_action: Dictionary = {}
+## 运行代次：run/cancel/finish 时递增，await 恢复后用于丢弃过期流程。
+var _run_token := 0
 
 
 func setup(interaction_data: Dictionary, ctx: Dictionary) -> void:
@@ -40,14 +47,19 @@ func setup(interaction_data: Dictionary, ctx: Dictionary) -> void:
 
 func run(hotspot_id: String) -> bool:
 	if _running:
+		Debug.narrative("interaction", "run 忽略 %s：上一个交互仍在运行" % hotspot_id)
 		return false
 	var hotspots: Dictionary = data.get("hotspots", {})
 	var hotspot: Dictionary = hotspots.get(hotspot_id, {})
 	var mode := str(hotspot.get("mode", ""))
 	var states = hotspot.get("states", [])
 	var graph_data: Dictionary = hotspot.get("graph", {})
+	Debug.narrative("interaction", "run %s mode=%s states=%s graph_nodes=%s" % [
+		hotspot_id, mode, str(states.size() if states is Array else 0),
+		str(graph_data.get("nodes", []).size() if graph_data.get("nodes", []) is Array else 0)])
 	_hotspot_id = hotspot_id
 	_running = true
+	_run_token += 1
 	_call_depth = 0
 	_object_mode = false
 	_object_actions = []
@@ -72,38 +84,79 @@ func run(hotspot_id: String) -> bool:
 func _run_object(hotspot: Dictionary) -> void:
 	var states: Array = hotspot.get("states", [])
 	var row := StateTableScript.find_row(states, context)
-	var text := str(row.get("text", ""))
-	if text.is_empty():
-		text = str(hotspot.get("content", hotspot.get("description", "")))
-	if not text.is_empty():
-		show_text.emit(text)
+	# 固定顺序：先显示物件 content（通用交互文本），再显示命中的状态文本。
+	# 两者相同时只显示一次，避免重复。
+	var content := str(hotspot.get("content", "")).strip_edges()
+	if content.is_empty():
+		content = str(hotspot.get("description", "")).strip_edges()
+	var state_text := str(row.get("text", row.get("default", ""))).strip_edges()
 	var actions = row.get("actions", [])
+	Debug.narrative("interaction", "object %s content=\"%s\" state=\"%s\" actions=%d" % [
+		_hotspot_id, content.replace("\n", " ").left(50),
+		state_text.replace("\n", " ").left(50), actions.size() if actions is Array else 0])
 	_object_actions = actions if actions is Array else []
 	_object_index = 0
+
+	# 先显示物件 content，再显示命中的状态文本；两者相同则只显示一次。
+	# 真实游戏里中间/动作前各停顿一段时间，让玩家能读到文本。
+	var token := _run_token
+	var shown := false
+	if not content.is_empty():
+		show_text.emit(content)
+		shown = true
+	if not state_text.is_empty() and state_text != content:
+		if shown and is_inside_tree():
+			await get_tree().create_timer(OBJECT_TEXT_HOLD).timeout
+			if not _running or token != _run_token:
+				return
+		show_text.emit(state_text)
+		shown = true
+	if shown and is_inside_tree():
+		await get_tree().create_timer(OBJECT_TEXT_HOLD).timeout
+		if not _running or token != _run_token:
+			return
 	_run_next_action()
 
 
 func _run_next_action() -> void:
+	if not _running:
+		return
 	while _object_index < _object_actions.size():
 		var action = _object_actions[_object_index]
 		if not (action is Dictionary):
 			_object_index += 1
 			continue
 		var type := str(action.get("type", ""))
+		Debug.narrative("interaction", "action %s %s" % [type, JSON.stringify(action)])
 		match type:
+			"show_text":
+				var shown_text := str(action.get("text", ""))
+				if not shown_text.is_empty():
+					show_text.emit(shown_text)
+				_object_index += 1
 			"set_flag":
-				GameState.apply_effects([[
-					str(action.get("kind", "flag")),
-					str(action.get("name", "")),
-					str(action.get("op", "set")),
-					action.get("value", true),
-				]])
+				var var_name := str(action.get("name", "")).strip_edges()
+				if var_name.is_empty():
+					Debug.narrative("interaction", "set_flag 变量名为空，已跳过 %s" % JSON.stringify(action))
+					push_warning("[InteractionRunner] set_flag 变量名为空，已跳过: " + JSON.stringify(action))
+				else:
+					GameState.apply_effects([[
+						str(action.get("kind", "bool")),
+						var_name,
+						str(action.get("op", "set")),
+						action.get("value", true),
+					]])
 				_object_index += 1
 			"unlock_hotspot":
 				unlock_hotspot.emit(str(action.get("hotspot", action.get("id", ""))))
 				_object_index += 1
 			"play_dialogue":
-				play_dialogue.emit(str(action.get("entry", "")))
+				var entry := str(action.get("entry", ""))
+				var path := str(action.get("path", "")).strip_edges()
+				if path.is_empty():
+					play_dialogue.emit(entry)
+				else:
+					play_dialogue_file.emit(path, entry)
 				return
 			"skill_check":
 				_object_pending_action = action
@@ -123,6 +176,7 @@ func _run_next_action() -> void:
 
 
 func resume_dialogue() -> void:
+	Debug.narrative("interaction", "resume_dialogue %s object_mode=%s" % [_hotspot_id, str(_object_mode)])
 	if _object_mode:
 		_object_index += 1
 		_run_next_action()
@@ -130,7 +184,15 @@ func resume_dialogue() -> void:
 	_resume("exec")
 
 
+## 外部取消：对话被结局/转场/新对话中断时，由桥接层调用。
+## 与自然结束共用 _finish()，保证图模式和物件模式的生命周期一致。
+func cancel() -> void:
+	Debug.narrative("interaction", "cancel %s" % _hotspot_id)
+	_finish()
+
+
 func resume_check(success: bool) -> void:
+	Debug.narrative("interaction", "resume_check %s success=%s" % [_hotspot_id, str(success)])
 	if _object_mode:
 		_resume_object_check(success)
 		return
@@ -170,6 +232,7 @@ func _exec(node_id: String) -> void:
 		_finish()
 		return
 	var type := str(node.get("type", ""))
+	Debug.narrative("interaction", "exec %s type=%s" % [node_id, type])
 	match type:
 		"show_text":
 			show_text.emit(_text_for(node))
@@ -189,7 +252,12 @@ func _exec(node_id: String) -> void:
 		"play_dialogue":
 			_waiting_node = node_id
 			_waiting_pin = "exec"
-			play_dialogue.emit(str(_node_field(node, "entry", "")))
+			var entry := str(_node_field(node, "entry", ""))
+			var path := str(_node_field(node, "path", "")).strip_edges()
+			if path.is_empty():
+				play_dialogue.emit(entry)
+			else:
+				play_dialogue_file.emit(path, entry)
 		"skill_check":
 			_waiting_node = node_id
 			_waiting_pin = "success"
@@ -208,6 +276,8 @@ func _exec(node_id: String) -> void:
 
 func _advance(node_id: String, pin: String) -> void:
 	var next: String = _graph.exec_target(node_id, pin)
+	Debug.narrative("interaction", "advance %s pin=%s -> %s" % [
+		node_id, pin, "(结束)" if next.is_empty() else next])
 	if next.is_empty():
 		_finish()
 		return
@@ -215,13 +285,18 @@ func _advance(node_id: String, pin: String) -> void:
 
 
 func _finish() -> void:
+	# 幂等：自然结束、取消、切图失败可能重复调用，不能重复发 finished。
+	if not _running and _waiting_node.is_empty() and not _object_mode and _object_actions.is_empty():
+		return
 	_running = false
+	_run_token += 1
 	_waiting_node = ""
 	_waiting_pin = ""
 	_object_mode = false
 	_object_actions = []
 	_object_index = 0
 	_object_pending_action = {}
+	Debug.narrative("interaction", "finish %s" % _hotspot_id)
 	finished.emit()
 
 
@@ -256,9 +331,14 @@ func _apply_effects(node: Dictionary) -> void:
 	if effects is Array and not effects.is_empty():
 		GameState.apply_effects(effects)
 		return
+	var var_name := str(_node_field(node, "name", "")).strip_edges()
+	if var_name.is_empty():
+		Debug.narrative("interaction", "set_flag 节点变量名为空，已跳过 %s" % str(node.get("id", "")))
+		push_warning("[InteractionRunner] set_flag 节点变量名为空，已跳过")
+		return
 	GameState.apply_effects([[
-		str(_node_field(node, "kind", "flag")),
-		str(_node_field(node, "name", "")),
+		str(_node_field(node, "kind", "bool")),
+		var_name,
 		str(_node_field(node, "op", "set")),
 		_node_field(node, "value", true),
 	]])

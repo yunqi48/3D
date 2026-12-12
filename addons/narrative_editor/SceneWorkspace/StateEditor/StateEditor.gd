@@ -11,7 +11,11 @@ const DB_SCRIPT := preload("res://addons/narrative_editor/Core/StateDatabase.gd"
 const VALIDATOR := preload("res://addons/narrative_editor/Core/StateValidator.gd")
 const JSON_SERVICE := preload("res://addons/narrative_editor/Core/JsonService.gd")
 const HISTORY := preload("res://addons/narrative_editor/Core/HistoryManager.gd")
-const TYPES := ["flag", "num", "str"]
+const TYPES := ["bool", "num", "str"]
+
+
+func _normalize_type(type: String) -> String:
+	return "bool" if type == "flag" else type
 
 var db
 var context = null
@@ -330,7 +334,7 @@ func _build_inspector() -> void:
 	var type_opt := OptionButton.new()
 	for type in TYPES:
 		type_opt.add_item(type)
-	var type_index := TYPES.find(str(variable.get("type", "flag")))
+	var type_index := TYPES.find(_normalize_type(str(variable.get("type", "bool"))))
 	type_opt.select(maxi(0, type_index))
 	type_opt.item_selected.connect(func(index: int) -> void: _change_type(TYPES[index]))
 	type_row.add_child(type_opt)
@@ -366,7 +370,7 @@ func _build_inspector() -> void:
 
 
 func _build_default_field(variable: Dictionary) -> void:
-	var type := str(variable.get("type", "flag"))
+	var type := _normalize_type(str(variable.get("type", "bool")))
 	var row := HBoxContainer.new()
 	_inspector.add_child(row)
 	var label := Label.new()
@@ -374,7 +378,7 @@ func _build_default_field(variable: Dictionary) -> void:
 	label.custom_minimum_size = Vector2(96, 0)
 	row.add_child(label)
 
-	if type == "flag":
+	if type == "bool":
 		var check := CheckBox.new()
 		check.button_pressed = bool(variable.get("default", false))
 		check.toggled.connect(func(on: bool) -> void:
@@ -465,7 +469,7 @@ func _on_add_variable() -> void:
 		return
 	var scope: String = "global" if _scope_opt.selected == 1 else "scene"
 	var name: String = db.next_variable_name(scope)
-	var variable: Dictionary = db.add_variable(scope, name, "flag", false, "")
+	var variable: Dictionary = db.add_variable(scope, name, "bool", false, "")
 	if variable.is_empty():
 		return
 	_selected_scope = scope

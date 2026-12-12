@@ -16,8 +16,20 @@ const VALIDATOR := preload("res://addons/narrative_editor/Core/InteractionValida
 const COC_DATA := preload("res://Sctipt/CoC/CoCData.gd")
 const DEFAULT_PATH := "res://Text/tutorial_home_interactions.json"
 const SKILL_CHECK_DIFFICULTIES := [["regular", "常规"], ["hard", "困难"], ["extreme", "极难"]]
-const SET_FLAG_KINDS := ["flag", "num", "str"]
-const SET_FLAG_OPS := {"flag": ["set", "toggle"], "num": ["set", "add"], "str": ["set"]}
+const SET_FLAG_KINDS := ["bool", "num", "str"]
+## 旧数据的 "flag" 仍按 bool 处理。
+const SET_FLAG_OPS := {
+	"bool": ["set", "toggle"],
+	"flag": ["set", "toggle"],
+	"num": ["set", "add"],
+	"str": ["set"],
+}
+## 技能检定成功/失败分支里可追加的动作类型（与运行时 InteractionRunner 对齐）。
+const BRANCH_ACTION_TYPES := [
+	"set_flag", "show_text", "play_dialogue", "unlock_hotspot", "change_transition", "leave_scene", "skill_check",
+]
+## 防止嵌套 skill_check 无限展开；超过层级时提示改用动作 JSON。
+const MAX_BRANCH_ACTION_DEPTH := 3
 
 const NODE_TYPES := [
 	"hotspot_event", "show_text", "get_state_text", "branch", "skill_check",
@@ -334,7 +346,9 @@ func _refresh_card() -> void:
 
 func _runtime_text_note(hs: Dictionary) -> String:
 	var fallback := str(hs.get("content", hs.get("description", "")))
-	return "运行时点击：先按下方物件状态从上到下匹配；没有状态或都不匹配时，显示「内容」：%s" % fallback
+	if fallback.strip_edges().is_empty():
+		fallback = "（空）"
+	return "运行时点击：先显示「内容」：%s；再显示命中的状态文本（相同则不重复），最后执行状态动作。" % fallback
 
 
 func _load_graph() -> void:
@@ -621,8 +635,8 @@ func _add_node() -> void:
 		"play_dialogue":
 			node["entry"] = ""
 		"set_flag":
-			node["kind"] = "flag"
-			node["name"] = "new_flag"
+			node["kind"] = "bool"
+			node["name"] = "new_bool"
 			node["op"] = "set"
 			node["value"] = true
 		"unlock_hotspot":
@@ -663,7 +677,7 @@ func _build_inspector() -> void:
 			_table_field("状态表", node)
 		"branch":
 			var cond_editor := CONDITION_EDITOR.new()
-			cond_editor.setup(node.get("condition", []))
+			cond_editor.setup(node.get("condition", []), [], _state_variables)
 			cond_editor.changed.connect(func(conds: Array) -> void:
 				node["condition"] = conds
 				_mark_changed())
@@ -674,8 +688,32 @@ func _build_inspector() -> void:
 		"play_dialogue":
 			_line_field("entry", str(node.get("entry", "")), func(v: String) -> void: _set_field(node, "entry", v))
 		"set_flag":
-			_line_field("kind", str(node.get("kind", "flag")), func(v: String) -> void: _set_field(node, "kind", v))
-			_line_field("name", str(node.get("name", "")), func(v: String) -> void: _set_field(node, "name", v))
+			var kind := _normalize_kind(str(node.get("kind", "bool")))
+			var kind_row := HBoxContainer.new()
+			_inspector.add_child(kind_row)
+			var kind_label := Label.new()
+			kind_label.text = "类型"
+			kind_label.custom_minimum_size = Vector2(110, 0)
+			kind_row.add_child(kind_label)
+			var kind_opt := OptionButton.new()
+			kind_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			for k in SET_FLAG_KINDS:
+				kind_opt.add_item(k)
+			kind_opt.select(maxi(0, SET_FLAG_KINDS.find(kind)))
+			kind_opt.item_selected.connect(func(idx: int) -> void:
+				node["kind"] = SET_FLAG_KINDS[idx]
+				_mark_changed()
+				_build_inspector())
+			kind_row.add_child(kind_opt)
+			var selector = STATE_SELECTOR.new()
+			selector.set_variables(_state_variables, str(node.get("name", "")))
+			selector.variable_selected.connect(func(var_name: String, var_type: String) -> void:
+				node["name"] = var_name
+				if SET_FLAG_KINDS.has(var_type):
+					node["kind"] = var_type
+				_mark_changed()
+				_build_inspector())
+			_inspector.add_child(selector)
 			_line_field("op", str(node.get("op", "set")), func(v: String) -> void: _set_field(node, "op", v))
 			_line_field("value", str(node.get("value", true)), func(v: String) -> void: _set_field(node, "value", v))
 		"change_transition":
@@ -753,6 +791,28 @@ func _build_object_inspector() -> void:
 		hs["unlocked_text"] = v
 		_refresh_card())
 
+	# 主动检定成功动作：玩家主动使用「需要技能」成功时执行。
+	var skill_success: Array = hs.get("skill_success_actions", [])
+	if not (skill_success is Array):
+		skill_success = []
+		hs["skill_success_actions"] = skill_success
+	var success_header := Label.new()
+	success_header.text = "主动检定成功动作"
+	success_header.add_theme_color_override("font_color", Color("8fd8a8"))
+	_inspector.add_child(success_header)
+	var success_hint := Label.new()
+	success_hint.text = "玩家主动使用「需要技能」成功时执行；如果还没点击过物件，会等首次点击、显示描述后再执行。"
+	success_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	success_hint.add_theme_color_override("font_color", Color("9a948a"))
+	_inspector.add_child(success_hint)
+	var on_success_change := func() -> void:
+		_mark_changed()
+	var on_success_rebuild := func() -> void:
+		_mark_changed()
+		_build_object_inspector()
+	_build_branch_action_list(_inspector, skill_success, on_success_change, on_success_rebuild, 1, "检定成功",
+		["show_text", "set_flag", "play_dialogue", "unlock_hotspot", "change_transition", "leave_scene"])
+
 	var states: Array = hs.get("states", [])
 	if not (states is Array):
 		states = []
@@ -803,7 +863,7 @@ func _build_object_inspector() -> void:
 			box.add_child(default_edit)
 		else:
 			var cond_editor := CONDITION_EDITOR.new()
-			cond_editor.setup(row.get("if", []))
+			cond_editor.setup(row.get("if", []), [], _state_variables)
 			cond_editor.changed.connect(func(conds: Array) -> void:
 				row["if"] = conds
 				_mark_changed())
@@ -831,7 +891,7 @@ func _build_object_inspector() -> void:
 				actions = []
 			actions.append({
 				"type": "set_flag",
-				"kind": "flag",
+				"kind": "bool",
 				"name": "",
 				"op": "set",
 				"value": false,
@@ -880,14 +940,14 @@ func _build_object_inspector() -> void:
 	var add := Button.new()
 	add.text = "＋ 状态"
 	add.pressed.connect(func() -> void:
-		states.append({"if": [["flag", "new_flag", "==", true]], "text": ""})
+		states.append({"if": [["bool", "new_bool", "==", true]], "text": ""})
 		_build_object_inspector()
 		_refresh_card()
 		_mark_changed())
 	_inspector.add_child(add)
 
 	var hint := Label.new()
-	hint.text = "动作示例：\n[{\"type\":\"play_dialogue\",\"entry\":\"...\"}]\n[{\"type\":\"set_flag\",\"kind\":\"flag\",\"name\":\"x\",\"op\":\"set\",\"value\":true}]\n[{\"type\":\"unlock_hotspot\",\"hotspot\":\"drawer\"}]\n[{\"type\":\"skill_check\",\"skill\":\"侦查\",\"difficulty\":\"regular\",\"success\":[...],\"failure\":[...]}]\n[{\"type\":\"change_transition\",\"transition_id\":\"leave_home\"}]\n[{\"type\":\"leave_scene\"}]\n\n条件里的 flag/num/str 变量名需要先在「状态」标签页定义（或用「导入缺失变量」），否则运行时会当作不存在。"
+	hint.text = "动作示例：\n[{\"type\":\"play_dialogue\",\"entry\":\"...\"}]\n[{\"type\":\"set_flag\",\"kind\":\"bool\",\"name\":\"x\",\"op\":\"set\",\"value\":true}]\n[{\"type\":\"unlock_hotspot\",\"hotspot\":\"drawer\"}]\n[{\"type\":\"skill_check\",\"skill\":\"侦查\",\"difficulty\":\"regular\",\"success\":[...],\"failure\":[...]}]\n[{\"type\":\"change_transition\",\"transition_id\":\"leave_home\"}]\n[{\"type\":\"leave_scene\"}]\n\n技能检定的「成功时动作 / 失败时动作」可直接在下方选择类型并追加，不需要手写分支 JSON。\n变量只能从「状态」标签页定义的状态表里选择；旧数据里的 flag 会自动按 bool 显示。"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", Color("9a948a"))
 	_inspector.add_child(hint)
@@ -954,10 +1014,34 @@ func _build_skill_check_editor(row: Dictionary, index: int, action: Dictionary, 
 		_update_skill_check(row, index, "difficulty", SKILL_CHECK_DIFFICULTIES[idx][0], actions_edit))
 	diff_row.add_child(diff_opt)
 
-	_json_action_array_field(box, "成功时动作 JSON", action.get("success", []), func(value: Array) -> void:
-		_update_skill_check(row, index, "success", value, actions_edit))
-	_json_action_array_field(box, "失败时动作 JSON", action.get("failure", []), func(value: Array) -> void:
-		_update_skill_check(row, index, "failure", value, actions_edit))
+	var success_actions = action.get("success", [])
+	if not (success_actions is Array):
+		success_actions = []
+		action["success"] = success_actions
+	var failure_actions = action.get("failure", [])
+	if not (failure_actions is Array):
+		failure_actions = []
+		action["failure"] = failure_actions
+
+	var on_branch_change := func() -> void:
+		_sync_actions_text(row.get("actions", []), actions_edit)
+		_mark_changed()
+	var on_branch_rebuild := func() -> void:
+		_sync_actions_text(row.get("actions", []), actions_edit)
+		_mark_changed()
+		_build_object_inspector()
+
+	var success_title := Label.new()
+	success_title.text = "成功时动作"
+	success_title.add_theme_color_override("font_color", Color("8fd8a8"))
+	box.add_child(success_title)
+	_build_branch_action_list(box, success_actions, on_branch_change, on_branch_rebuild, 1, "成功时")
+
+	var failure_title := Label.new()
+	failure_title.text = "失败时动作"
+	failure_title.add_theme_color_override("font_color", Color("d89a8f"))
+	box.add_child(failure_title)
+	_build_branch_action_list(box, failure_actions, on_branch_change, on_branch_rebuild, 1, "失败时")
 
 	var hint := Label.new()
 	hint.text = "成功 / 失败动作留空时，检定结束后只继续执行状态里剩下的动作。"
@@ -991,21 +1075,342 @@ func _update_skill_check(row: Dictionary, index: int, key: String, value, action
 	_build_object_inspector()
 
 
-func _json_action_array_field(parent: Control, label_text: String, value, on_commit: Callable) -> void:
+# ---------- 技能检定分支的结构化动作编辑 ----------
+
+## 渲染一个动作数组（skill_check 的 success/failure，可递归嵌套 skill_check）。
+## on_change：只改值，写回顶层动作 JSON 即可；
+## on_rebuild：增删动作或改变类型，需要重建整个物件 Inspector。
+func _build_branch_action_list(parent: Control, actions: Array, on_change: Callable, on_rebuild: Callable, depth: int, branch_name: String, allowed_types: Array = []) -> void:
+	if depth > MAX_BRANCH_ACTION_DEPTH:
+		_add_branch_hint(parent, "嵌套层级过深，请在「动作 JSON」里手动编辑这一层。")
+		return
+	if actions.is_empty():
+		_add_branch_hint(parent, "（暂无动作，在下方选择类型后点「追加」）")
+	for i in actions.size():
+		var action = actions[i]
+		if not (action is Dictionary):
+			continue
+		_build_branch_action_editor(parent, actions, i, action, on_change, on_rebuild, depth, branch_name)
+	var types: Array = allowed_types if not allowed_types.is_empty() else BRANCH_ACTION_TYPES
+	_build_branch_add_row(parent, actions, on_rebuild, branch_name, types)
+
+
+## 单个分支动作：标题 + 类型专属控件 + 删除。
+func _build_branch_action_editor(parent: Control, actions: Array, index: int, action: Dictionary, on_change: Callable, on_rebuild: Callable, depth: int, branch_name: String) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	parent.add_child(box)
+
+	var header := HBoxContainer.new()
+	box.add_child(header)
+	var title := Label.new()
+	title.text = "%s · 动作 %d · %s" % [branch_name, index + 1, str(action.get("type", ""))]
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_color_override("font_color", Color("d9c27a"))
+	header.add_child(title)
+	var del := Button.new()
+	del.text = "×"
+	del.tooltip_text = "删除这个分支动作"
+	del.pressed.connect(func() -> void:
+		actions.remove_at(index)
+		on_rebuild.call())
+	header.add_child(del)
+
+	match str(action.get("type", "")):
+		"show_text":
+			_build_branch_show_text(box, action, on_change)
+		"set_flag":
+			_build_branch_set_flag(box, action, on_change, on_rebuild)
+		"play_dialogue":
+			_build_branch_play_dialogue(box, action, on_change)
+		"unlock_hotspot":
+			_build_branch_unlock_hotspot(box, action, on_change)
+		"change_transition":
+			_build_branch_change_transition(box, action, on_change)
+		"leave_scene":
+			_add_branch_hint(box, "离开当前场景，无需参数。")
+		"skill_check":
+			_build_branch_skill_check(box, action, on_change, on_rebuild, depth + 1)
+		_:
+			_add_branch_hint(box, "未知动作类型：%s（请在「动作 JSON」里编辑）" % str(action.get("type", "")))
+	box.add_child(HSeparator.new())
+
+
+## 每个分支底部的「选择类型 + 追加」行。
+func _build_branch_add_row(parent: Control, actions: Array, on_rebuild: Callable, branch_name: String, types: Array) -> void:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var type_opt := OptionButton.new()
+	type_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	type_opt.tooltip_text = "选择要追加到「%s」分支的动作类型" % branch_name
+	for action_type in types:
+		type_opt.add_item(str(action_type))
+	row.add_child(type_opt)
+	var add := Button.new()
+	add.text = "＋ 追加"
+	add.tooltip_text = "向「%s」分支追加一个动作" % branch_name
+	add.pressed.connect(func() -> void:
+		actions.append(_default_branch_action(str(type_opt.get_item_text(type_opt.selected))))
+		on_rebuild.call())
+	row.add_child(add)
+
+
+func _default_branch_action(action_type: String) -> Dictionary:
+	match action_type:
+		"show_text":
+			return {"type": "show_text", "text": ""}
+		"play_dialogue":
+			return {"type": "play_dialogue", "entry": "", "path": ""}
+		"unlock_hotspot":
+			var hotspots = data.get("hotspots", {})
+			var first := ""
+			if hotspots is Dictionary and not hotspots.is_empty():
+				first = str(hotspots.keys()[0])
+			return {"type": "unlock_hotspot", "hotspot": first}
+		"change_transition":
+			return {"type": "change_transition", "transition_id": _default_transition_id()}
+		"leave_scene":
+			return {"type": "leave_scene"}
+		"skill_check":
+			return {
+				"type": "skill_check",
+				"skill": "侦查",
+				"difficulty": "regular",
+				"success": [],
+				"failure": [],
+			}
+		_:
+			return {
+				"type": "set_flag",
+				"kind": "bool",
+				"name": "",
+				"op": "set",
+				"value": false,
+			}
+
+
+func _branch_row(parent: Control, label_text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
 	var label := Label.new()
 	label.text = label_text
-	parent.add_child(label)
+	label.custom_minimum_size = Vector2(110, 0)
+	row.add_child(label)
+	return row
+
+
+func _add_branch_hint(parent: Control, text: String) -> void:
+	var hint := Label.new()
+	hint.text = text
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", Color("9a948a"))
+	parent.add_child(hint)
+
+
+func _build_branch_set_flag(box: Control, action: Dictionary, on_change: Callable, on_rebuild: Callable) -> void:
+	var kind := _normalize_kind(str(action.get("kind", "bool")))
+	if not SET_FLAG_KINDS.has(kind):
+		kind = "bool"
+
+	var kind_row := _branch_row(box, "类型")
+	var kind_opt := OptionButton.new()
+	kind_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for k in SET_FLAG_KINDS:
+		kind_opt.add_item(k)
+	kind_opt.select(maxi(0, SET_FLAG_KINDS.find(kind)))
+	kind_opt.item_selected.connect(func(idx: int) -> void:
+		var new_kind: String = SET_FLAG_KINDS[idx]
+		action["kind"] = new_kind
+		action["op"] = "set"
+		action["value"] = _set_flag_default_value(new_kind)
+		on_rebuild.call())
+	kind_row.add_child(kind_opt)
+
+	# 分支上的变量同样只能从状态表选择，带搜索下拉。
+	var selector = STATE_SELECTOR.new()
+	selector.set_variables(_state_variables, str(action.get("name", "")))
+	selector.variable_selected.connect(func(var_name: String, var_type: String) -> void:
+		action["name"] = var_name
+		if SET_FLAG_KINDS.has(var_type):
+			action["kind"] = var_type
+			action["op"] = "set"
+			action["value"] = _set_flag_default_value(var_type)
+		on_rebuild.call())
+	box.add_child(selector)
+
+	var op := str(action.get("op", "set"))
+	var ops: Array = SET_FLAG_OPS.get(kind, ["set"])
+	if not ops.has(op):
+		op = ops[0]
+	var op_row := _branch_row(box, "操作")
+	var op_opt := OptionButton.new()
+	op_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for o in ops:
+		op_opt.add_item(str(o))
+	op_opt.select(maxi(0, ops.find(op)))
+	op_opt.item_selected.connect(func(idx: int) -> void:
+		action["op"] = ops[idx]
+		on_rebuild.call())
+	op_row.add_child(op_opt)
+
+	var value_row := _branch_row(box, "值")
+	if kind == "bool":
+		var check := CheckBox.new()
+		check.button_pressed = bool(action.get("value", false))
+		check.disabled = op == "toggle"
+		check.tooltip_text = "toggle 操作会取反，不需要设置值。"
+		check.toggled.connect(func(on: bool) -> void:
+			action["value"] = on
+			on_change.call())
+		value_row.add_child(check)
+	else:
+		var value_edit := LineEdit.new()
+		value_edit.text = str(action.get("value", ""))
+		value_edit.placeholder_text = "0" if kind == "num" else "文本"
+		value_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value_edit.text_changed.connect(func(t: String) -> void:
+			var parsed = _parse_set_flag_value(kind, t)
+			if parsed != null:
+				action["value"] = parsed
+				on_change.call()
+			else:
+				_status.text = "值必须是数字")
+		value_row.add_child(value_edit)
+
+
+func _build_branch_show_text(box: Control, action: Dictionary, on_change: Callable) -> void:
+	var label := Label.new()
+	label.text = "文本"
+	box.add_child(label)
 	var edit := TextEdit.new()
-	edit.text = JSON.stringify(value if value is Array else [])
-	edit.custom_minimum_size = Vector2(0, 64)
+	edit.text = str(action.get("text", ""))
+	edit.custom_minimum_size = Vector2(0, 56)
 	edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	edit.text_changed.connect(func() -> void:
-		var parsed = JSON.parse_string(edit.text)
-		if parsed is Array:
-			on_commit.call(parsed)
-		else:
-			_status.text = label_text + " 必须是 JSON 数组")
-	parent.add_child(edit)
+		action["text"] = edit.text
+		on_change.call())
+	box.add_child(edit)
+
+
+func _build_branch_play_dialogue(box: Control, action: Dictionary, on_change: Callable) -> void:
+	var row := _branch_row(box, "对话入口")
+	var edit := LineEdit.new()
+	edit.text = str(action.get("entry", ""))
+	edit.placeholder_text = "例如 accidental_home.001"
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit.text_changed.connect(func(t: String) -> void:
+		action["entry"] = t.strip_edges()
+		on_change.call())
+	row.add_child(edit)
+	var path_row := _branch_row(box, "对话文件")
+	var path_edit := LineEdit.new()
+	path_edit.text = str(action.get("path", ""))
+	path_edit.placeholder_text = "留空=房间默认对话文件"
+	path_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	path_edit.text_changed.connect(func(t: String) -> void:
+		action["path"] = t.strip_edges()
+		on_change.call())
+	path_row.add_child(path_edit)
+
+
+func _build_branch_unlock_hotspot(box: Control, action: Dictionary, on_change: Callable) -> void:
+	var hotspots = data.get("hotspots", {})
+	var ids: Array = []
+	if hotspots is Dictionary:
+		ids = hotspots.keys()
+		ids.sort()
+	var current := str(action.get("hotspot", ""))
+	if not current.is_empty() and not ids.has(current):
+		ids.append(current)
+	if ids.is_empty():
+		_add_branch_hint(box, "还没有热点可解锁。")
+		return
+	var row := _branch_row(box, "热点")
+	var opt := OptionButton.new()
+	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for id in ids:
+		opt.add_item(str(id))
+	var selected := ids.find(current)
+	if selected >= 0:
+		opt.select(selected)
+	opt.item_selected.connect(func(idx: int) -> void:
+		action["hotspot"] = str(ids[idx])
+		on_change.call())
+	row.add_child(opt)
+
+
+func _build_branch_change_transition(box: Control, action: Dictionary, on_change: Callable) -> void:
+	var options := _transition_options()
+	if options.is_empty():
+		_add_branch_hint(box, "Scenes.json 里还没有转场。")
+		return
+	var row := _branch_row(box, "转场")
+	var opt := OptionButton.new()
+	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for item in options:
+		opt.add_item("%s → %s (%s)" % [item["id"], item["to"], item["type"]])
+	var current := str(action.get("transition_id", ""))
+	for j in options.size():
+		if str(options[j]["id"]) == current:
+			opt.select(j)
+			break
+	opt.item_selected.connect(func(idx: int) -> void:
+		action["transition_id"] = str(options[idx]["id"])
+		on_change.call())
+	row.add_child(opt)
+
+
+func _build_branch_skill_check(box: Control, action: Dictionary, on_change: Callable, on_rebuild: Callable, depth: int) -> void:
+	var skill_row := _branch_row(box, "技能")
+	var skills := _skill_options()
+	var current_skill := str(action.get("skill", "侦查"))
+	if not skills.has(current_skill):
+		skills.append(current_skill)
+	var skill_opt := OptionButton.new()
+	skill_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for skill in skills:
+		skill_opt.add_item(str(skill))
+	skill_opt.select(maxi(0, skills.find(current_skill)))
+	skill_opt.item_selected.connect(func(idx: int) -> void:
+		action["skill"] = skill_opt.get_item_text(idx)
+		on_change.call())
+	skill_row.add_child(skill_opt)
+
+	var diff_row := _branch_row(box, "难度")
+	var diff_opt := OptionButton.new()
+	diff_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var current_diff := str(action.get("difficulty", "regular"))
+	var diff_index := 0
+	for di in SKILL_CHECK_DIFFICULTIES.size():
+		diff_opt.add_item(SKILL_CHECK_DIFFICULTIES[di][1], di)
+		if SKILL_CHECK_DIFFICULTIES[di][0] == current_diff:
+			diff_index = di
+	diff_opt.select(diff_index)
+	diff_opt.item_selected.connect(func(idx: int) -> void:
+		action["difficulty"] = SKILL_CHECK_DIFFICULTIES[idx][0]
+		on_change.call())
+	diff_row.add_child(diff_opt)
+
+	var success_actions = action.get("success", [])
+	if not (success_actions is Array):
+		success_actions = []
+		action["success"] = success_actions
+	var failure_actions = action.get("failure", [])
+	if not (failure_actions is Array):
+		failure_actions = []
+		action["failure"] = failure_actions
+
+	var success_title := Label.new()
+	success_title.text = "↳ 成功时"
+	success_title.add_theme_color_override("font_color", Color("8fd8a8"))
+	box.add_child(success_title)
+	_build_branch_action_list(box, success_actions, on_change, on_rebuild, depth, "成功时")
+
+	var failure_title := Label.new()
+	failure_title.text = "↳ 失败时"
+	failure_title.add_theme_color_override("font_color", Color("d89a8f"))
+	box.add_child(failure_title)
+	_build_branch_action_list(box, failure_actions, on_change, on_rebuild, depth, "失败时")
 
 
 func _sync_actions_text(actions: Array, actions_edit: TextEdit) -> void:
@@ -1034,7 +1439,7 @@ func _build_set_flag_editors(row: Dictionary, actions_edit: TextEdit, parent: Co
 		var action = actions[i]
 		if not (action is Dictionary) or str(action.get("type", "")) != "set_flag":
 			continue
-		if not SET_FLAG_KINDS.has(str(action.get("kind", "flag"))):
+		if not SET_FLAG_KINDS.has(_normalize_kind(str(action.get("kind", "bool")))):
 			continue
 		_build_set_flag_editor(row, i, action, actions_edit, host)
 
@@ -1047,9 +1452,9 @@ func _build_set_flag_editor(row: Dictionary, index: int, action: Dictionary, act
 	title.add_theme_color_override("font_color", Color("8fd8a8"))
 	box.add_child(title)
 
-	var kind := str(action.get("kind", "flag"))
+	var kind := _normalize_kind(str(action.get("kind", "bool")))
 	if not SET_FLAG_KINDS.has(kind):
-		kind = "flag"
+		kind = "bool"
 
 	var kind_row := HBoxContainer.new()
 	box.add_child(kind_row)
@@ -1071,35 +1476,21 @@ func _build_set_flag_editor(row: Dictionary, index: int, action: Dictionary, act
 		_build_object_inspector())
 	kind_row.add_child(kind_opt)
 
-	var name_row := HBoxContainer.new()
-	box.add_child(name_row)
-	if _state_variables.is_empty():
-		var name_label := Label.new()
-		name_label.text = "变量名"
-		name_label.custom_minimum_size = Vector2(110, 0)
-		name_row.add_child(name_label)
-		var name_edit := LineEdit.new()
-		name_edit.text = str(action.get("name", ""))
-		name_edit.placeholder_text = "例如 cola_taken"
-		name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_edit.text_changed.connect(func(t: String) -> void:
-			_update_set_flag(row, index, "name", t.strip_edges(), actions_edit))
-		name_row.add_child(name_edit)
-	else:
-		var selector = STATE_SELECTOR.new()
-		selector.set_variables(_state_variables, str(action.get("name", "")))
-		selector.variable_selected.connect(func(var_name: String, var_type: String) -> void:
-			action["name"] = var_name
-			if SET_FLAG_KINDS.has(var_type):
-				action["kind"] = var_type
-				action["op"] = "set"
-				action["value"] = _set_flag_default_value(var_type)
-			var acts = row.get("actions", [])
-			if acts is Array:
-				_sync_actions_text(acts, actions_edit)
-			_mark_changed()
-			_build_object_inspector())
-		name_row.add_child(selector)
+	# 变量只能从状态表选择（带搜索），不再提供自由输入的变量名。
+	var selector = STATE_SELECTOR.new()
+	selector.set_variables(_state_variables, str(action.get("name", "")))
+	selector.variable_selected.connect(func(var_name: String, var_type: String) -> void:
+		action["name"] = var_name
+		if SET_FLAG_KINDS.has(var_type):
+			action["kind"] = var_type
+			action["op"] = "set"
+			action["value"] = _set_flag_default_value(var_type)
+		var acts = row.get("actions", [])
+		if acts is Array:
+			_sync_actions_text(acts, actions_edit)
+		_mark_changed()
+		_build_object_inspector())
+	box.add_child(selector)
 
 	var op := str(action.get("op", "set"))
 	var ops: Array = SET_FLAG_OPS.get(kind, ["set"])
@@ -1128,7 +1519,7 @@ func _build_set_flag_editor(row: Dictionary, index: int, action: Dictionary, act
 	value_label.text = "值"
 	value_label.custom_minimum_size = Vector2(110, 0)
 	value_row.add_child(value_label)
-	if kind == "flag":
+	if kind == "bool":
 		var check := CheckBox.new()
 		check.button_pressed = bool(action.get("value", false))
 		check.disabled = op == "toggle"
@@ -1150,7 +1541,7 @@ func _build_set_flag_editor(row: Dictionary, index: int, action: Dictionary, act
 		value_row.add_child(value_edit)
 
 	var hint := Label.new()
-	hint.text = "运行时直接修改 GameState.vars；flag 的 toggle 不需要值。"
+	hint.text = "运行时直接修改 GameState.vars；bool 的 toggle 不需要值。"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", Color("9a948a"))
 	box.add_child(hint)
@@ -1181,13 +1572,17 @@ func _update_set_flag(row: Dictionary, index: int, key: String, value, actions_e
 
 
 func _set_flag_default_value(kind: String):
-	match kind:
-		"flag":
+	match _normalize_kind(kind):
+		"bool":
 			return false
 		"num":
 			return 0
 		_:
 			return ""
+
+
+func _normalize_kind(kind: String) -> String:
+	return "bool" if kind == "flag" else kind
 
 
 func _parse_set_flag_value(kind: String, text: String):
@@ -1372,7 +1767,7 @@ func _edit_table_condition(row: Dictionary, button: Button) -> void:
 	dialog.min_size = Vector2i(700, 360)
 	add_child(dialog)
 	var editor := CONDITION_EDITOR.new()
-	editor.setup(row.get("if", []))
+	editor.setup(row.get("if", []), [], _state_variables)
 	editor.changed.connect(func(conds: Array) -> void:
 		row["if"] = conds
 		button.text = _cond_summary(row)
@@ -1389,7 +1784,7 @@ func _add_row() -> void:
 	var id := _table_opt.get_item_text(_table_opt.selected)
 	var tables: Dictionary = data.get("state_tables", {})
 	var rows: Array = tables.get(id, [])
-	rows.append({"if": [["flag", "new_flag", "==", true]], "text": ""})
+	rows.append({"if": [["bool", "new_bool", "==", true]], "text": ""})
 	tables[id] = rows
 	data["state_tables"] = tables
 	_show_table()

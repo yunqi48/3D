@@ -280,6 +280,56 @@ func transitions_to(scene_id: String) -> Array:
 	return out
 
 
+## 某条转场是否能把目标改成 new_to：目标存在、不是自环、不能回到开始节点，
+## 且不能与同起点的其它转场重复。
+func can_retarget_transition(transition: Dictionary, new_to: String) -> bool:
+	var from_id := str(transition.get("from", ""))
+	var target := new_to.strip_edges()
+	if target.is_empty() or target == from_id or not has_graph_node(target):
+		return false
+	if from_id == END_ID or target == START_ID:
+		return false
+	return not _transition_target_taken(from_id, target, transition)
+
+
+## 修改转场目标；成功时标记 dirty。视图层负责刷新。
+func set_transition_target(transition: Dictionary, new_to: String) -> bool:
+	if not can_retarget_transition(transition, new_to):
+		return false
+	transition["to"] = new_to.strip_edges()
+	dirty = true
+	return true
+
+
+## 某个起点可选的转场目标：现有场景（不含自己）+ 结束节点，过滤掉已被其它转场占用的目标。
+## transition 传当前正在编辑的转场（新增时传空字典），用于排除它自己。
+func available_targets(from_id: String, transition: Dictionary = {}) -> Array[String]:
+	var out: Array[String] = []
+	if from_id == END_ID:
+		return out
+	for item in scenes:
+		if not (item is Dictionary):
+			continue
+		var id := str(item.get("scene_id", ""))
+		if id.is_empty() or id == from_id:
+			continue
+		if _transition_target_taken(from_id, id, transition):
+			continue
+		out.append(id)
+	if not _transition_target_taken(from_id, END_ID, transition):
+		out.append(END_ID)
+	return out
+
+
+func _transition_target_taken(from_id: String, to_id: String, ignore: Dictionary) -> bool:
+	for item in transitions:
+		if not (item is Dictionary) or is_same(item, ignore):
+			continue
+		if str(item.get("from", "")) == from_id and str(item.get("to", "")) == to_id:
+			return true
+	return false
+
+
 func set_scene_position(scene_id: String, pos: Vector2) -> void:
 	set_node_position(scene_id, pos)
 

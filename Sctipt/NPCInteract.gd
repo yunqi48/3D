@@ -7,7 +7,7 @@ class_name NPCInteract
 ## 交互时调用 interact()（由 Area3D、射线、按键等触发）。
 ##
 ## 约定：met_flag 由第一次对话的**结尾节点**通过节点级 set 写入，
-## 例如 ["flag","met_lin","set",true]，这样中途退出不会误判"已见过"。
+## 例如 ["bool","met_lin","set",true]，这样中途退出不会误判"已见过"。
 
 @export var first_entry: String = ""
 @export var repeat_entry: String = ""

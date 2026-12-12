@@ -54,6 +54,7 @@ func start(panel) -> bool:
 	_finished = false
 	current_scene_id = ""
 	var next := _pick_transition(START_ID)
+	Debug.narrative("scene", "start from %s -> %s" % [START_ID, next])
 	if next.is_empty() or next == END_ID:
 		return false
 	return _enter_scene(panel, next)
@@ -64,6 +65,7 @@ func on_dialogue_finished(panel) -> bool:
 	if _finished or current_scene_id.is_empty():
 		return false
 	var next := _pick_transition(current_scene_id)
+	Debug.narrative("scene", "dialogue_finished %s -> %s" % [current_scene_id, next])
 	if next.is_empty():
 		return false
 	if next == current_scene_id:
@@ -84,6 +86,8 @@ func _enter_scene(panel, scene_id: String) -> bool:
 	var dialogue_path: String = str(files.get("dialogue", "")).strip_edges() if files is Dictionary else ""
 	var states_path: String = str(files.get("states", "")).strip_edges() if files is Dictionary else ""
 	var entry := str(scene.get("entry_dialogue_id", "")).strip_edges()
+	Debug.narrative("scene", "enter %s godot_scene=%s dialogue=%s entry=%s" % [
+		scene_id, str(scene.get("path", "")), dialogue_path, entry])
 
 	# 进入场景时用状态定义文件的默认值补齐剧情变量。
 	GameState.apply_state_defaults(scene_id, states_path)
@@ -94,21 +98,26 @@ func _enter_scene(panel, scene_id: String) -> bool:
 		pending_scene_id = scene_id
 		pending_entry = entry
 		current_scene_id = scene_id
+		Debug.narrative("scene", "switch godot scene %s (pending entry=%s)" % [godot_scene_path, entry])
 		scene_entered.emit(scene_id)
 		if is_inside_tree():
 			get_tree().change_scene_to_file(godot_scene_path)
 		return true
 
 	if dialogue_path.is_empty() or entry.is_empty():
+		Debug.narrative("scene", "enter failed %s: 缺少对话文件或入口" % scene_id)
 		push_warning("[SceneDirector] 场景 %s 缺少对话文件或入口" % scene_id)
 		return false
 	if not panel.has_method("load_dialogue_file") or not panel.has_method("start_dialogue"):
+		Debug.narrative("scene", "enter failed %s: 面板缺少接口" % scene_id)
 		push_warning("[SceneDirector] 对话面板缺少 load_dialogue_file/start_dialogue")
 		return false
 	if not bool(panel.load_dialogue_file(dialogue_path)):
+		Debug.narrative("scene", "enter failed %s: 对话文件加载失败 %s" % [scene_id, dialogue_path])
 		push_warning("[SceneDirector] 对话文件加载失败: " + dialogue_path)
 		return false
 	if not bool(panel.start_dialogue(entry)):
+		Debug.narrative("scene", "enter failed %s: 入口启动失败 %s" % [scene_id, entry])
 		push_warning("[SceneDirector] 入口对话启动失败: " + entry)
 		return false
 	current_scene_id = scene_id
@@ -125,7 +134,11 @@ func _pick_transition(from_id: String) -> String:
 			continue
 		if str(item.get("from", "")) != from_id:
 			continue
-		if not _condition_ok(item.get("if", [])):
+		var conds = item.get("if", [])
+		var ok := _condition_ok(conds)
+		Debug.narrative("scene", "candidate %s -> %s if=%s => %s" % [
+			from_id, str(item.get("to", "")), JSON.stringify(conds), str(ok)])
+		if not ok:
 			continue
 		return str(item.get("to", ""))
 	return ""

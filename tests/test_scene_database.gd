@@ -70,3 +70,23 @@ func run(t) -> void:
 	t.expect(tr.get("target_scene_path"), "", "默认无 Godot 场景")
 	t.expect(tr.has("entry_dialogue_id"), true, "有入口字段")
 	t.expect(tr.has("transition_text"), true, "有过渡文字字段")
+
+	# 转场目标编辑：自环/重复被拒绝，可用目标过滤已占用项
+	var db3 = DB.empty()
+	db3.add_scene("A", "A", "res://Text/Text.json", "Bunker.001")
+	db3.add_scene("B", "B", "res://Text/Text.json", "Bunker.002")
+	db3.add_scene("C", "C", "res://Text/Text.json", "Bunker.003")
+	db3.add_transition("A", "B")
+	var tr_ab: Dictionary = db3.transitions_from("A")[0]
+	t.expect_false(db3.can_retarget_transition(tr_ab, "A"), "转场不能改到自身")
+	t.expect_false(db3.can_retarget_transition(tr_ab, "__start__"), "转场不能改到开始节点")
+	t.expect_true(db3.can_retarget_transition(tr_ab, "C"), "可改到未占用目标")
+	t.expect_false(db3.set_transition_target(tr_ab, "A"), "非法目标不写入")
+	t.expect_true(db3.set_transition_target(tr_ab, "C"), "修改转场目标")
+	t.expect(tr_ab.get("to"), "C", "目标已更新")
+	t.expect_true(db3.can_retarget_transition(tr_ab, "B"), "可改回 B")
+	t.expect_false(db3.available_targets("A").has("C"), "已占用目标不出现在新增列表")
+	t.expect_true(db3.available_targets("A").has("B"), "未占用目标可选")
+	t.expect_true(db3.available_targets("A", tr_ab).has("C"), "编辑自身时保留当前目标")
+	t.expect_false(db3.available_targets("A", tr_ab).has("A"), "可用目标不含自身场景")
+	t.expect(db3.available_targets("__end__").size(), 0, "结束节点没有出口目标")

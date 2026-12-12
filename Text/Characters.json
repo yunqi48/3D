@@ -1,6 +1,12 @@
 [
   {
     "avatar": "",
+    "color": "#ffffff",
+    "name": "",
+    "pid": 1
+  },
+  {
+    "avatar": "",
     "color": "#ffcc66",
     "is_player": true,
     "name": "七夏",
@@ -27,7 +33,7 @@
       },
       "credit_rating": 15.0,
       "luck": 45.0,
-      "occupation": "记者",
+      "occupation": "作家",
       "point_formula": 0.0,
       "skills": {},
       "system": "coc7e"
@@ -37,18 +43,12 @@
     "avatar": "",
     "color": "#b48cff",
     "name": "伊森·威廉姆斯",
-    "pid": 3
+    "pid": 3.0
   },
   {
     "avatar": "",
     "color": "#8fd3ff",
     "name": "周远",
-    "pid": 4
-  },
-  {
-    "avatar": "",
-    "color": "#ffffff",
-    "name": "叙述者",
-    "pid": 1
+    "pid": 4.0
   }
 ]

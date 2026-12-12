@@ -47,6 +47,111 @@ func links_of(i: int) -> String:
 	return "" if l == null else str(l)
 
 
+## 等待分支（只读视图）：旧 wait.if 视为一个分支，不在这里改写数据。
+func wait_branches_of(i: int) -> Array:
+	if i < 0 or i >= nodes.size():
+		return []
+	var wait = nodes[i].get("wait", {})
+	if not (wait is Dictionary) or wait.is_empty():
+		return []
+	var branches = wait.get("branches", [])
+	if branches is Array and not branches.is_empty():
+		var out: Array = []
+		for b in branches:
+			if b is Dictionary:
+				out.append(b)
+		return out
+	if wait.has("if"):
+		return [{"if": wait.get("if", []), "links": wait.get("links", "")}]
+	return []
+
+
+## 分支的后续目标；留空时回退到节点 links（与运行时一致）。
+func wait_branch_links(i: int, branch_index: int) -> String:
+	var branches := wait_branches_of(i)
+	if branch_index < 0 or branch_index >= branches.size():
+		return ""
+	var t = branches[branch_index].get("links", "")
+	if t == null or str(t).is_empty():
+		return links_of(i)
+	return str(t)
+
+
+## 连线 / 输入框写回：旧 wait.if 会迁移成 wait.branches。
+func set_wait_branch_links(i: int, branch_index: int, target: String) -> void:
+	if i < 0 or i >= nodes.size():
+		return
+	var wait = nodes[i].get("wait", {})
+	if not (wait is Dictionary):
+		wait = {}
+	var branches = wait.get("branches", [])
+	if not (branches is Array) or branches.is_empty():
+		var legacy: Array = []
+		if wait.has("if"):
+			legacy.append({"if": wait.get("if", []), "links": wait.get("links", "")})
+		branches = legacy
+	if branch_index < 0 or branch_index >= branches.size():
+		return
+	var branch = branches[branch_index]
+	if not (branch is Dictionary):
+		return
+	branch["links"] = null if target.is_empty() else target
+	wait.erase("if")
+	wait.erase("links")
+	wait["branches"] = branches
+	nodes[i]["wait"] = wait
+
+
+## ---------- 探索等待（explore） ----------
+
+func explore_of(i: int) -> Dictionary:
+	if i < 0 or i >= nodes.size():
+		return {}
+	var explore = nodes[i].get("explore", {})
+	return explore if explore is Dictionary else {}
+
+
+func explore_exits_of(i: int) -> Array:
+	var explore := explore_of(i)
+	var exits = explore.get("exits", [])
+	return exits if exits is Array else []
+
+
+func explore_exit_links(i: int, exit_index: int) -> String:
+	var exits := explore_exits_of(i)
+	if exit_index < 0 or exit_index >= exits.size():
+		return ""
+	var exit = exits[exit_index]
+	if not (exit is Dictionary):
+		return ""
+	var t = exit.get("links", "")
+	return "" if t == null else str(t)
+
+
+func set_explore_exit_links(i: int, exit_index: int, target: String) -> void:
+	var exits := explore_exits_of(i)
+	if exit_index < 0 or exit_index >= exits.size():
+		return
+	var exit = exits[exit_index]
+	if not (exit is Dictionary):
+		return
+	exit["links"] = null if target.is_empty() else target
+	var explore := explore_of(i)
+	explore["exits"] = exits
+	nodes[i]["explore"] = explore
+
+
+func explore_default_link(i: int) -> String:
+	var t = explore_of(i).get("default_link", "")
+	return "" if t == null else str(t)
+
+
+func set_explore_default_link(i: int, target: String) -> void:
+	var explore := explore_of(i)
+	explore["default_link"] = null if target.is_empty() else target
+	nodes[i]["explore"] = explore
+
+
 func check_of(i: int) -> Dictionary:
 	if i < 0 or i >= nodes.size():
 		return {}
@@ -113,7 +218,8 @@ func choice_links_of(i: int, choice_index: int) -> String:
 	return "" if t == null else str(t)
 
 
-## 按显示行取目标：行里带 outcome = 检定出口；带 choice_index = 选项出口。
+## 按显示行取目标：outcome = 检定出口；choice_index = 选项出口；
+## branch_index = 等待分支出口。
 func target_for_row(i: int, row: Dictionary) -> String:
 	if row.has("outcome"):
 		var outcome := str(row["outcome"])
@@ -122,6 +228,13 @@ func target_for_row(i: int, row: Dictionary) -> String:
 		return check_target(i, outcome)
 	if row.has("choice_index"):
 		return choice_links_of(i, int(row["choice_index"]))
+	if row.has("branch_index"):
+		return wait_branch_links(i, int(row["branch_index"]))
+	if row.has("exit_index"):
+		var exit_index := int(row["exit_index"])
+		if exit_index < 0:
+			return explore_default_link(i)
+		return explore_exit_links(i, exit_index)
 	return links_of(i)
 
 func ending_of(i: int) -> Dictionary:
@@ -179,10 +292,28 @@ func edges_of(i: int) -> Array:
 				var t = choices[ci].get("links", "")
 				if t != null and str(t) != "":
 					out.append({"kind": "choice", "choice_index": ci, "target": str(t)})
-	else:
-		var t := links_of(i)
-		if not t.is_empty():
-			out.append({"kind": "link", "choice_index": -1, "target": t})
+		return out
+	var explore := explore_of(i)
+	if not explore.is_empty():
+		var exits := explore_exits_of(i)
+		for ei in exits.size():
+			var et := explore_exit_links(i, ei)
+			if not et.is_empty():
+				out.append({"kind": "explore", "exit_index": ei, "target": et})
+		var default_link := explore_default_link(i)
+		if not default_link.is_empty():
+			out.append({"kind": "explore_default", "exit_index": -1, "target": default_link})
+		return out
+	var waits := wait_branches_of(i)
+	if not waits.is_empty():
+		for bi in waits.size():
+			var wt := wait_branch_links(i, bi)
+			if not wt.is_empty():
+				out.append({"kind": "wait", "branch_index": bi, "target": wt})
+		return out
+	var t := links_of(i)
+	if not t.is_empty():
+		out.append({"kind": "link", "choice_index": -1, "target": t})
 	return out
 
 func set_links(i: int, target: String) -> void:

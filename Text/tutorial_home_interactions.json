@@ -81,25 +81,25 @@
 						"id": "br_found",
 						"type": "branch",
 						"pos": [440, 180],
-						"condition": [["flag", "home_found_keys", "==", true]]
+						"condition": [["bool", "home_found_keys", "==", true]]
 					},
 					{
 						"id": "br_spot",
 						"type": "branch",
 						"pos": [660, 180],
-						"condition": [["flag", "home_investigated_spot", "==", true]]
+						"condition": [["bool", "home_investigated_spot", "==", true]]
 					},
 					{
 						"id": "br_click",
 						"type": "branch",
 						"pos": [880, 180],
-						"condition": [["flag", "coat_first_click", "==", true]]
+						"condition": [["bool", "coat_first_click", "==", true]]
 					},
 					{
 						"id": "set_click",
 						"type": "set_flag",
 						"pos": [1100, 180],
-						"kind": "flag",
+						"kind": "bool",
 						"name": "coat_first_click",
 						"op": "set",
 						"value": true
@@ -114,7 +114,7 @@
 						"id": "set_key",
 						"type": "set_flag",
 						"pos": [1320, 0],
-						"kind": "flag",
+						"kind": "bool",
 						"name": "home_found_keys",
 						"op": "set",
 						"value": true
@@ -236,19 +236,19 @@
 			"requires_skill": "侦查",
 			"unlocked_text": "外套（口袋）",
 			"mode": "object",
-			"description": "七夏经常穿的外套，搭在衣架上。",
-			"content": "你摸了摸外套。",
+			"description": "",
+			"content": "七夏经常穿的外套，搭在衣架上。",
 			"states": [
 				{
-					"if": [["flag", "home_key", "==", false]],
+					"if": [["bool", "home_key", "==", false]],
 					"text": "",
 					"actions": [
 						{
 							"type": "set_flag",
-							"kind": "flag",
-							"name": "",
+							"kind": "bool",
+							"name": "home_key",
 							"op": "set",
-							"value": false
+							"value": true
 						}
 					]
 				}
@@ -430,26 +430,32 @@
 			},
 			"mode": "object",
 			"description": "",
-			"content": "一张桌子，上面有你昨天买的可乐",
-			"states": [
+			"content": "桌子上比较乱，打眼望过去没发现可乐，说不定你要找找",
+			"requires_skill": "侦查",
+			"skill_success_actions": [
 				{
-					"if": [["flag", "cola_taken", "==", false]],
-					"text": "一张桌子，上面有你昨天买的可乐",
-					"actions": [
-						{
-							"type": "set_flag",
-							"kind": "flag",
-							"name": "cola_taken",
-							"op": "set",
-							"value": true
-						}
-					]
+					"type": "show_text",
+					"text": "你从杂乱的桌子上找到了可乐"
 				},
 				{
-					"if": [["flag", "cola_taken", "==", true]],
-					"text": "一张桌子"
+					"type": "set_flag",
+					"kind": "bool",
+					"name": "cola",
+					"op": "set",
+					"value": true
 				}
-			]
+			],
+			"states": [
+				{
+					"if": [["bool", "cola", "==", false]],
+					"text": "桌子上比较乱，打眼望过去没发现可乐，说不定你要找找"
+				},
+				{
+					"if": [["bool", "cola", "==", true]],
+					"text": "桌子上没有别的了"
+				}
+			],
+			"unlocked_text": ""
 		},
 		"drawer": {
 			"label": "抽屉",
@@ -487,20 +493,33 @@
 					}
 				]
 			},
-			"requires_skill": "侦查",
-			"initially_hidden": true,
+			"initially_hidden": false,
 			"mode": "object",
-			"description": "书桌抽屉。",
-			"content": "你拉开抽屉。",
+			"description": "",
+			"content": "你拉开抽屉，里面放着杂七杂八的日常杂物",
 			"states": [
 				{
-					"default": true,
-					"text": "抽屉里有一张旧照片，背面写着日期。你不想现在看。"
+					"if": [["bool", "gun", "==", false]],
+					"text": "在一堆杂物中发现了一把六发容弹短管左轮手枪，金属枪身泛着冷光，木质握把已被磨得温润。",
+					"actions": [
+						{
+							"type": "set_flag",
+							"kind": "bool",
+							"name": "gun",
+							"op": "set",
+							"value": true
+						}
+					]
+				},
+				{
+					"if": [["bool", "gun", "==", true]],
+					"text": "只有一些日常杂物"
 				}
-			]
+			],
+			"unlocked_text": "抽屉"
 		},
 		"machine": {
-			"label": "答录机",
+			"label": "座机",
 			"graph": {
 				"nodes": [
 					{
@@ -518,13 +537,13 @@
 						"id": "br_heard",
 						"type": "branch",
 						"pos": [640, 0],
-						"condition": [["flag", "home_heard_message", "==", true]]
+						"condition": [["bool", "home_heard_message", "==", true]]
 					},
 					{
 						"id": "br_unlocked",
 						"type": "branch",
 						"pos": [860, 0],
-						"condition": [["flag", "home_investigated_listen", "==", true]]
+						"condition": [["bool", "home_investigated_listen", "==", true]]
 					},
 					{
 						"id": "talk",
@@ -536,7 +555,7 @@
 						"id": "set_heard",
 						"type": "set_flag",
 						"pos": [1300, 0],
-						"kind": "flag",
+						"kind": "bool",
 						"name": "home_heard_message",
 						"op": "set",
 						"value": true
@@ -609,35 +628,23 @@
 				]
 			},
 			"requires_skill": "聆听",
-			"unlocked_text": "答录机（播放）",
+			"unlocked_text": "座机",
 			"mode": "object",
-			"description": "一台旧答录机。",
-			"content": "你按下了答录机。",
+			"description": "",
+			"content": "座机的指示灯亮着，似乎有人给你留过言",
 			"states": [
 				{
-					"if": [["flag", "home_heard_message", "==", true]],
-					"text": "留言已经听完了。"
-				},
-				{
-					"if": [["unlocked", "listen", "==", true]],
-					"text": "电话答录机。红灯在闪，里面有磁带转动的声音。",
+					"if": [["bool", "message", "==", false]],
+					"text": "似乎有人给你留言了",
 					"actions": [
 						{
-							"type": "play_dialogue",
-							"entry": ""
-						},
-						{
 							"type": "set_flag",
-							"kind": "flag",
-							"name": "home_heard_message",
+							"kind": "bool",
+							"name": "message",
 							"op": "set",
 							"value": true
 						}
 					]
-				},
-				{
-					"default": true,
-					"text": "红灯在闪，但你听不清里面有没有声音。"
 				}
 			]
 		},
@@ -654,13 +661,13 @@
 						"id": "br_keys",
 						"type": "branch",
 						"pos": [320, 0],
-						"condition": [["flag", "home_found_keys", "==", true]]
+						"condition": [["bool", "home_found_keys", "==", true]]
 					},
 					{
 						"id": "br_heard",
 						"type": "branch",
 						"pos": [540, 0],
-						"condition": [["flag", "home_heard_message", "==", true]]
+						"condition": [["bool", "home_heard_message", "==", true]]
 					},
 					{
 						"id": "show_locked",
@@ -749,25 +756,13 @@
 				]
 			},
 			"mode": "object",
-			"description": "一扇旧木门。",
-			"content": "你握住了门把手。",
+			"description": "",
+			"content": "一扇旧木门。",
 			"states": [
 				{
-					"if": [["flag", "home_found_keys", "==", false]],
-					"text": "门锁着。车钥匙还没找到。"
-				},
-				{
-					"if": [["flag", "home_heard_message", "==", false]],
-					"text": "你握住了钥匙。答录机的红灯还在闪，像是在提醒你什么。"
-				},
-				{
-					"default": true,
-					"text": "门锁着，但你已经握住了钥匙。",
+					"if": [["bool", "home_key", "==", true]],
+					"text": "",
 					"actions": [
-						{
-							"type": "play_dialogue",
-							"entry": ""
-						},
 						{
 							"type": "change_transition",
 							"transition_id": "leave_home"
@@ -862,7 +857,7 @@
 		],
 		"machine_description": [
 			{
-				"if": [["flag", "home_heard_message", "==", true]],
+				"if": [["bool", "home_heard_message", "==", true]],
 				"text": "留言已经听完了。"
 			},
 			{
@@ -875,11 +870,11 @@
 		],
 		"door_description": [
 			{
-				"if": [["flag", "home_found_keys", "==", false]],
+				"if": [["bool", "home_found_keys", "==", false]],
 				"text": "门锁着。车钥匙还没找到。"
 			},
 			{
-				"if": [["flag", "home_heard_message", "==", false]],
+				"if": [["bool", "home_heard_message", "==", false]],
 				"text": "你握住了钥匙。答录机的红灯还在闪，像是在提醒你什么。"
 			},
 			{

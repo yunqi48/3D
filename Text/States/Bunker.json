@@ -4,31 +4,31 @@
 	"variables": [
 		{
 			"name": "accepted_chip",
-			"type": "flag",
+			"type": "bool",
 			"default": false,
 			"description": ""
 		},
 		{
 			"name": "found_hound_tracks",
-			"type": "flag",
+			"type": "bool",
 			"default": false,
 			"description": ""
 		},
 		{
 			"name": "has_chip",
-			"type": "flag",
+			"type": "bool",
 			"default": false,
 			"description": ""
 		},
 		{
 			"name": "heard_second_breath",
-			"type": "flag",
+			"type": "bool",
 			"default": false,
 			"description": ""
 		},
 		{
 			"name": "saw_linlan_wound",
-			"type": "flag",
+			"type": "bool",
 			"default": false,
 			"description": ""
 		},

@@ -551,7 +551,7 @@
 			"label": "书桌",
 			"mode": "object",
 			"description": "",
-			"content": "一张桌子，上面有你昨天买的可乐",
+			"content": "一张桌子",
 			"states": [
 				{
 					"if": [
@@ -562,7 +562,7 @@
 							false
 						]
 					],
-					"text": "一张桌子，上面有你昨天买的可乐",
+					"text": "上面有你昨天买的可乐",
 					"actions": [
 						{
 							"type": "set_flag",
@@ -582,7 +582,7 @@
 							true
 						]
 					],
-					"text": "一张桌子"
+					"text": "上面已经没有别的东西了"
 				}
 			],
 			"graph": {

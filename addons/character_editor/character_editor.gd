@@ -6,7 +6,7 @@ const SheetScript = preload("res://Sctipt/CoC/CharacterSheet.gd")
 
 ## 独立角色编辑器：读写 Text/Characters.json。
 ## - 保留未知字段（以后加人物属性不会丢）
-## - 保存前校验 pid 唯一、名字非空
+## - 保存前校验 pid 唯一；名字允许为空（空名字 = 旁白）
 ## - 对话编辑器通过 CharacterDB 读取同一份数据
 
 var characters: Array = []
@@ -184,10 +184,16 @@ func _add_row(parent: Container, label_text: String, control: Control) -> void:
 	parent.add_child(row)
 
 
+## 空名字在列表里显示为「旁白」，但保存时仍写空字符串。
+func _display_name(raw: String) -> String:
+	var text := raw.strip_edges()
+	return "（旁白）" if text.is_empty() else text
+
+
 func _refresh_list(select_idx := 0) -> void:
 	_list.clear()
 	for c in characters:
-		_list.add_item("%d · %s" % [int(c.get("pid", 0)), str(c.get("name", ""))])
+		_list.add_item("%d · %s" % [int(c.get("pid", 0)), _display_name(str(c.get("name", "")))])
 	if characters.is_empty():
 		current = -1
 		_clear_form()
@@ -233,7 +239,7 @@ func _write() -> void:
 	c["color"] = "#" + _color.color.to_html(false)
 	c["avatar"] = _avatar.text
 	if current < _list.item_count:
-		_list.set_item_text(current, "%d · %s" % [int(c["pid"]), str(c["name"])])
+		_list.set_item_text(current, "%d · %s" % [int(c["pid"]), _display_name(str(c["name"]))])
 	dirty = true
 	_status.text = "未保存"
 
@@ -307,9 +313,6 @@ func _on_save() -> void:
 			_status.text = "保存失败：PID %d 重复" % pid
 			return
 		seen[pid] = true
-		if str(c.get("name", "")).strip_edges().is_empty():
-			_status.text = "保存失败：名字不能为空"
-			return
 	var player_count := 0
 	for c in characters:
 		if c is Dictionary and bool(c.get("is_player", false)):

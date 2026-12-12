@@ -89,6 +89,15 @@ func run(t) -> void:
 					{"default": true, "text": "默认文本"},
 				],
 			},
+			"object_text": {
+				"mode": "object",
+				"content": "内容",
+				"states": [
+					{"default": true, "text": "状态", "actions": [
+						{"type": "show_text", "text": "动作文本"},
+					]},
+				],
+			},
 			"object_check": {
 				"mode": "object",
 				"states": [
@@ -173,9 +182,15 @@ func run(t) -> void:
 	finished.clear()
 	runner.context["vars"] = {"go": true}
 	runner.run("object")
-	t.expect(texts, ["对象文本"], "物件模式状态文本")
+	t.expect(texts, ["物件内容", "对象文本"], "物件模式先 content 后状态文本")
 	t.expect(finished.size(), 1, "物件动作完成后结束")
 	t.expect_true(bool(GameState.vars.get("object_after", false)), "物件动作设置状态")
+
+	# 物件动作里的 show_text：主文本先显示，动作文本随后显示。
+	texts.clear()
+	finished.clear()
+	runner.run("object_text")
+	t.expect(texts, ["内容", "状态", "动作文本"], "物件动作里的 show_text")
 
 	# 物件状态里的 skill_check 动作：成功/失败分支上的动作会继续执行。
 	for key in ["check_ok", "check_bad", "after_check"]:
@@ -216,7 +231,7 @@ func run(t) -> void:
 	t.expect(finished.size(), 1, "图节点切换后结束")
 
 	# 真实教程数据：钥匙和留言都满足时，门发出 leave_home 切换
-	var home_data = JsonHelper.read_json_file("res://Text/tutorial_home_interactions.json")
+	var home_data = JsonHelper.read_json_file("res://tests/fixtures/tutorial_home_interactions.json")
 	var door_runner = Runner.new()
 	var door_ids: Array = []
 	door_runner.change_transition.connect(func(id: String) -> void: door_ids.append(id))

@@ -130,7 +130,7 @@
 			{
 				"text": "接受芯片，让AI-9随行指路",
 				"links": "Bunker.011",
-				"set": [["flag", "accepted_chip", "set", true]]
+				"set": [["bool", "accepted_chip", "set", true]]
 			},
 			{
 				"text": "拒绝，独自行动",
@@ -150,7 +150,7 @@
 		},
 		"content": "芯片注入完成。从现在起我在你耳边。西翼门禁密码[color=#7fff8f]7309[/color]，去B3走维护通道，比老路近一半。",
 		"links": "Bunker.012",
-		"set": [["flag", "has_chip", "set", true]],
+		"set": [["bool", "has_chip", "set", true]],
 		"_editor": {
 			"pos": [3600, 0]
 		}
@@ -273,7 +273,7 @@
 			{
 				"text": "（已听见两道呼吸）直接说：『门后还有一个人。』",
 				"links": "Bunker.031a",
-				"if": [["flag", "heard_second_breath", "==", true]]
+				"if": [["bool", "heard_second_breath", "==", true]]
 			},
 			{
 				"text": "按原计划，先自我介绍",
@@ -402,7 +402,7 @@
 			{
 				"text": "让 AI-9 远程声呐确认猎犬位置",
 				"links": "Bunker.050",
-				"if": [["flag", "accepted_chip", "==", true], ["num", "trust", ">=", 1]]
+				"if": [["bool", "accepted_chip", "==", true], ["num", "trust", ">=", 1]]
 			},
 			{
 				"text": "（需要信任）向林岚坦白你的过去",
@@ -662,7 +662,7 @@
 			{
 				"text": "（爪痕线索）把电磁网挪到通风口正下方，再锁门",
 				"links": "Bunker.057",
-				"if": [["flag", "found_hound_tracks", "==", true]]
+				"if": [["bool", "found_hound_tracks", "==", true]]
 			}
 		],
 		"_editor": {
@@ -863,7 +863,7 @@
 		},
 		"content": "（聆听成功）门后有两道呼吸：一道急促，另一道几乎听不见，像在刻意屏住。你把这件事记在心里。",
 		"links": "Bunker.030",
-		"set": [["flag", "heard_second_breath", "set", true]],
+		"set": [["bool", "heard_second_breath", "set", true]],
 		"_editor": {
 			"pos": [5400, 0]
 		}
@@ -948,7 +948,7 @@
 		},
 		"content": "你在通风口边缘找到新鲜的爪痕和一小片带血的皮毛。你把电磁网的固定点挪到了爪痕正下方。",
 		"links": "Bunker.052",
-		"set": [["flag", "found_hound_tracks", "set", true]],
+		"set": [["bool", "found_hound_tracks", "set", true]],
 		"_editor": {
 			"pos": [10440, 1320]
 		}
@@ -975,7 +975,7 @@
 		},
 		"content": "林岚下意识地把袖子往下拉：『旧伤，不碍事。』你看出那是新的咬痕。",
 		"links": "Bunker.041",
-		"set": [["flag", "saw_linlan_wound", "set", true]],
+		"set": [["bool", "saw_linlan_wound", "set", true]],
 		"_editor": {
 			"pos": [9360, 660]
 		}

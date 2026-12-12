@@ -43,7 +43,7 @@ static func _cond_ok(cond, ctx: Dictionary) -> bool:
 	var op := str(cond[2])
 	var expected = cond[3]
 	match kind:
-		"flag":
+		"bool", "flag":
 			var vars: Dictionary = ctx.get("vars", {})
 			if not vars.has(name):
 				return false

@@ -307,10 +307,15 @@ func _on_editor_history_changed() -> void:
 	_sync_interaction_state_variables()
 
 
-## 把状态页的变量定义注入物品编辑器，供变量下拉使用。
+## 把状态页的变量定义注入物品/对话编辑器，供变量下拉使用。
 func _sync_interaction_state_variables() -> void:
+	if _state_editor == null:
+		return
+	var options: Array = _state_editor.variable_options()
 	if _interaction_editor != null and _interaction_editor.has_method("set_state_variables"):
-		_interaction_editor.set_state_variables(_state_editor.variable_options())
+		_interaction_editor.set_state_variables(options)
+	if _dialogue_editor != null and _dialogue_editor.has_method("set_state_variables"):
+		_dialogue_editor.set_state_variables(options)
 
 
 ## 状态栏显示当前标签页是否还有未保存修改，避免改完没保存就去运行游戏。

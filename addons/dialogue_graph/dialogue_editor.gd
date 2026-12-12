@@ -31,7 +31,11 @@ var _edit_before := ""
 var _edit_in_progress := false
 var _applying_snapshot := false
 var _text_undo_timer: Timer
+## 停止输入后再刷新图节点/预览，避免每个字符都重建节点、打断输入焦点或输入法组合。
+var _pending_content_refresh: Callable = Callable()
 var _selected_node_index := -1
+## 由工作区从「状态」页注入，供条件/状态修改的变量下拉使用。
+var _state_variables: Array = []
 ## Shift 区间选择的锚点（上一次普通点击的节点下标）
 var _selection_anchor := -1
 ## 当前是否处于框选状态（只有框选时才做边缘平移，避免干扰节点拖拽）
@@ -47,6 +51,16 @@ var _close_dialog: ConfirmationDialog
 @onready var inspector: VBoxContainer = %Inspector
 @onready var error_list: ItemList = %ErrorList
 @onready var status: Label = %Status
+
+## 工作区在「状态」页变化时调用；变量表变化且当前有选中节点时立即刷新下拉。
+func set_state_variables(list: Array) -> void:
+	var new_list: Array = list.duplicate(true) if list is Array else []
+	if new_list == _state_variables:
+		return
+	_state_variables = new_list
+	if is_inside_tree() and visible and _selected_node_index >= 0:
+		_rebuild_keep_selection()
+
 
 func _ready() -> void:
 	CharacterDB.reload()
@@ -89,7 +103,9 @@ func _ready() -> void:
 	_text_undo_timer = Timer.new()
 	_text_undo_timer.one_shot = true
 	_text_undo_timer.wait_time = 0.7
-	_text_undo_timer.timeout.connect(func() -> void: _commit_edit("编辑台词"))
+	_text_undo_timer.timeout.connect(func() -> void:
+		_flush_content_refresh()
+		_commit_edit("编辑台词"))
 	add_child(_text_undo_timer)
 
 	_setup_dialogs()
@@ -275,6 +291,10 @@ func _write_row_target(node_index: int, row: Dictionary, target: String) -> void
 			graph.set_check_target(node_index, str(row["outcome"]), target)
 	elif row.has("choice_index"):
 		graph.set_choice_links(node_index, int(row["choice_index"]), target)
+	elif row.has("branch_index"):
+		graph.set_wait_branch_links(node_index, int(row["branch_index"]), target)
+	elif row.has("exit_index"):
+		graph.set_explore_exit_links(node_index, int(row["exit_index"]), target)
 	else:
 		graph.set_links(node_index, target)
 
@@ -544,6 +564,221 @@ func _field(label_text: String, value: String, on_commit: Callable, editable := 
 	inspector.add_child(row)
 	return le
 
+
+## 读取等待分支；旧的 wait.if 会自动迁移成 wait.branches。
+## 返回的数组和分支字典都是模型里的引用，UI 修改会直接写回。
+func _wait_branches(d: Dictionary) -> Array:
+	var wait = d.get("wait", {})
+	if not (wait is Dictionary) or wait.is_empty():
+		return []
+	var branches = wait.get("branches", [])
+	if not (branches is Array):
+		branches = []
+	if branches.is_empty() and wait.has("if"):
+		var conds = wait.get("if", [])
+		if conds is Array and not conds.is_empty():
+			branches = [{"if": conds.duplicate(true), "links": str(wait.get("links", ""))}]
+		wait.erase("if")
+		wait.erase("links")
+		wait["branches"] = branches
+		d["wait"] = wait
+	if branches.is_empty():
+		return []
+	return branches
+
+
+## 分支的“后续对话”输入行；留空时运行时回退到节点 links。
+## 主要编辑方式是在画布上从该分支输出口拖线；这里保留文本输入作为辅助，并同步连线。
+func _wait_branch_links_row(branch: Dictionary, n: DialogueGraphNode) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var lb := Label.new()
+	lb.text = "后续对话"
+	lb.custom_minimum_size = Vector2(96, 0)
+	row.add_child(lb)
+	var le := LineEdit.new()
+	le.text = str(branch.get("links", ""))
+	le.placeholder_text = "可直接拖线，或填 DialogueName"
+	le.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	le.focus_entered.connect(_begin_edit)
+	var commit := func(t: String) -> void:
+		_begin_edit()
+		branch["links"] = t.strip_edges()
+		_mark_dirty()
+		_commit_edit("编辑等待分支目标")
+		if is_instance_valid(n):
+			n.refresh()
+			_sync_node_links(n)
+	le.text_submitted.connect(commit)
+	le.focus_exited.connect(func() -> void: commit.call(le.text))
+	row.add_child(le)
+	return row
+
+
+# ---------- 自动探索（explore） ----------
+
+func _build_explore_editor(d: Dictionary, n: DialogueGraphNode, i: int) -> void:
+	var header := Label.new()
+	header.text = "— 自动探索（条件触发对话）—"
+	inspector.add_child(header)
+	var hint := Label.new()
+	hint.text = "进入节点后房间保持自由交互；出口条件一旦满足，立即播放对应后续对话，播完回到探索。没有“结束探索”按钮。"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", Color("9aa0a6"))
+	inspector.add_child(hint)
+
+	var explore = d.get("explore", {})
+	if not (explore is Dictionary) or explore.is_empty():
+		if d.has("wait"):
+			var warn := Label.new()
+			warn.text = "当前节点已有 wait；wait 与 explore 互斥。"
+			warn.add_theme_color_override("font_color", Color("ffb84d"))
+			inspector.add_child(warn)
+			var convert := Button.new()
+			convert.text = "把等待分支转换为探索出口"
+			convert.pressed.connect(func() -> void:
+				_begin_edit()
+				var branches := _wait_branches(d)
+				var exits: Array = []
+				for bi in branches.size():
+					var br = branches[bi]
+					if not (br is Dictionary):
+						continue
+					exits.append({
+						"id": "exit_%d" % (bi + 1),
+						"label": "",
+						"if": br.get("if", []).duplicate(true),
+						"links": str(br.get("links", "")),
+					})
+				d["explore"] = {
+					"prompt": "自由调查房间。找到线索后会立即继续剧情。",
+					"default_link": graph.links_of(i),
+					"exits": exits,
+				}
+				d.erase("wait")
+				_rebuild_keep_selection()
+				_commit_edit("等待转换为探索"))
+			inspector.add_child(convert)
+		var add := Button.new()
+		add.text = "＋ 添加自动探索节点"
+		add.pressed.connect(func() -> void:
+			_begin_edit()
+			d["explore"] = {
+				"prompt": "自由调查房间。找到线索后会立即继续剧情。",
+				"default_link": graph.links_of(i),
+				"exits": [],
+			}
+			_rebuild_keep_selection()
+			_commit_edit("新增探索等待节点"))
+		inspector.add_child(add)
+		return
+
+	_field("提示", str(explore.get("prompt", "")), func(t: String) -> void:
+		_begin_edit()
+		explore["prompt"] = t
+		_mark_dirty())
+	# default_link 只用于旧的主动结算 API；自动探索不依赖它，可留空。
+	_field("兜底剧情（可选）", str(explore.get("default_link", "")), func(t: String) -> void:
+		_begin_edit()
+		explore["default_link"] = t.strip_edges()
+		if is_instance_valid(n):
+			n.refresh()
+		_mark_dirty())
+
+	var exits = explore.get("exits", [])
+	if not (exits is Array):
+		exits = []
+		explore["exits"] = exits
+	for ei in exits.size():
+		var ex = exits[ei]
+		if not (ex is Dictionary):
+			continue
+		var local_ex: Dictionary = ex
+		var exit_index: int = int(ei)
+		var head := HBoxContainer.new()
+		inspector.add_child(head)
+		var title := Label.new()
+		title.text = "出口 %d" % (ei + 1)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(title)
+		var del := Button.new()
+		del.text = "删除出口"
+		del.pressed.connect(func() -> void:
+			_begin_edit()
+			exits.remove_at(exit_index)
+			_rebuild_keep_selection()
+			_commit_edit("删除探索出口"))
+		head.add_child(del)
+
+		_field("ID", str(local_ex.get("id", "")), func(t: String) -> void:
+			_begin_edit()
+			local_ex["id"] = t.strip_edges()
+			_mark_dirty())
+		_field("显示文字", str(local_ex.get("label", "")), func(t: String) -> void:
+			_begin_edit()
+			local_ex["label"] = t
+			_mark_dirty())
+		var cond_editor = SHARED_CONDITION_EDITOR.new()
+		cond_editor.setup(local_ex.get("if", []),
+			["bool", "num", "str", "unlocked", "skill", "stat"], _state_variables)
+		cond_editor.changed.connect(func(conds: Array) -> void:
+			_begin_edit()
+			local_ex["if"] = conds.duplicate(true)
+			if is_instance_valid(n):
+				n.refresh()
+			_mark_dirty()
+			_commit_edit("编辑探索出口条件"))
+		inspector.add_child(cond_editor)
+		var links_edit := _field("后续对话", str(local_ex.get("links", "")), func(t: String) -> void:
+			_begin_edit()
+			local_ex["links"] = t.strip_edges()
+			if is_instance_valid(n):
+				n.refresh()
+				_sync_node_links(n)
+			_mark_dirty())
+		links_edit.placeholder_text = "填 DialogueName，或从画布出口拖线"
+
+	var add_exit := Button.new()
+	add_exit.text = "＋ 添加出口"
+	add_exit.pressed.connect(func() -> void:
+		_begin_edit()
+		exits.append({
+			"id": "exit_%d" % (exits.size() + 1),
+			"label": "",
+			"if": [["bool", "new_bool", "==", true]],
+			"links": "",
+		})
+		_rebuild_keep_selection()
+		_commit_edit("新增探索出口"))
+	inspector.add_child(add_exit)
+
+	var del_explore := Button.new()
+	del_explore.text = "删除自动探索"
+	del_explore.pressed.connect(func() -> void:
+		_begin_edit()
+		d.erase("explore")
+		_rebuild_keep_selection()
+		_commit_edit("删除自动探索"))
+	inspector.add_child(del_explore)
+
+
+## 模型里的目标变化后，重画该节点的所有输出连线（含普通 links / 选项 / 检定 / 等待分支）。
+func _sync_node_links(n: DialogueGraphNode) -> void:
+	if not is_instance_valid(n) or not is_instance_valid(graph_edit):
+		return
+	for c in graph_edit.get_connection_list():
+		if StringName(c.from_node) == StringName(n.name):
+			graph_edit.disconnect_node(StringName(c.from_node), int(c.from_port),
+				StringName(c.to_node), int(c.to_port))
+	_link_node(n, n.node_index)
+
+func _flush_content_refresh() -> void:
+	if not _pending_content_refresh.is_valid():
+		return
+	var refresh := _pending_content_refresh
+	_pending_content_refresh = Callable()
+	refresh.call()
+
+
 # 富文本操作后同步模型、预览和撤销历史
 func _on_content_edited(te: TextEdit, d: Dictionary, n: DialogueGraphNode, refresh_preview: Callable) -> void:
 	if not is_instance_valid(te) or not is_instance_valid(n):
@@ -603,8 +838,13 @@ func _build_inspector(n: DialogueGraphNode) -> void:
 	var refresh_preview := func() -> void:
 		var pid := int(attrs.get("pid", 1))
 		var col: String = PREVIEW_COLORS.get(pid, "9aa0a6")
+		var speaker := str(attrs.get("name", "")).strip_edges()
+		if speaker.is_empty():
+			speaker = CharacterDB.name_for(pid).strip_edges()
+		if speaker.is_empty():
+			speaker = "旁白"
 		preview.text = "[color=#%s]%s[/color]\n%s" % [
-			col, str(attrs.get("name", "")), str(d.get("content", ""))]
+			col, speaker, str(d.get("content", ""))]
 
 	_field("Scene", str(d.get("Scene", "")), func(t: String) -> void:
 		_begin_edit()
@@ -629,55 +869,100 @@ func _build_inspector(n: DialogueGraphNode) -> void:
 		_mark_dirty()
 	_field("links", graph.links_of(i), links_commit, not graph.has_choices(i))
 
-	# 等待外部状态变化：条件不满足时暂停对话，条件满足后前往 links
-	if not graph.has_choices(i) and graph.ending_of(i).is_empty() and not graph.has_check(i):
+	# 等待外部状态变化：支持多个「条件 -> 后续对话」分支，任一条件满足后自动续接
+	if not graph.has_choices(i) and graph.ending_of(i).is_empty() and not graph.has_check(i) and not d.has("explore"):
 		var wait_header := Label.new()
-		wait_header.text = "— 等待状态 —"
+		wait_header.text = "— 等待状态（可多分支）—"
 		inspector.add_child(wait_header)
-		var wait_data = d.get("wait", {})
-		if wait_data is Dictionary and not wait_data.is_empty():
-			var wait_hint := Label.new()
-			wait_hint.text = "  条件不满足时对话框暂停并释放场景操作；满足后自动前往 links。"
-			wait_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			wait_hint.add_theme_color_override("font_color", Color("9aa0a6"))
-			inspector.add_child(wait_hint)
-			var wait_editor = SHARED_CONDITION_EDITOR.new()
-			wait_editor.setup(wait_data.get("if", []), ["flag", "num", "str", "skill", "stat"])
-			wait_editor.changed.connect(func(conds: Array) -> void:
+		var wait_hint := Label.new()
+		wait_hint.text = "  点击物件后条件一旦满足，会自动进入该分支的后续对话；分支从上到下匹配。"
+		wait_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		wait_hint.add_theme_color_override("font_color", Color("9aa0a6"))
+		inspector.add_child(wait_hint)
+
+		var branches := _wait_branches(d)
+		for bi in branches.size():
+			var branch: Dictionary = branches[bi]
+			var block := PanelContainer.new()
+			var style := StyleBoxFlat.new()
+			style.bg_color = Color("26292d")
+			style.border_color = Color("3d4249")
+			style.set_border_width_all(1)
+			style.content_margin_left = 8
+			style.content_margin_right = 8
+			style.content_margin_top = 6
+			style.content_margin_bottom = 6
+			block.add_theme_stylebox_override("panel", style)
+			inspector.add_child(block)
+			var box := VBoxContainer.new()
+			box.add_theme_constant_override("separation", 4)
+			block.add_child(box)
+
+			var head := HBoxContainer.new()
+			box.add_child(head)
+			var row_label := Label.new()
+			row_label.text = "— 分支 %d —" % (bi + 1)
+			row_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			head.add_child(row_label)
+			var del := Button.new()
+			del.text = "删除分支"
+			del.pressed.connect(func() -> void:
 				_begin_edit()
-				if conds.is_empty():
+				branches.remove_at(bi)
+				if branches.is_empty():
 					d.erase("wait")
-				else:
-					d["wait"] = {"if": conds.duplicate(true)}
+				_rebuild_keep_selection()
+				_commit_edit("删除等待分支"))
+			head.add_child(del)
+
+			var cond_editor = SHARED_CONDITION_EDITOR.new()
+			cond_editor.setup(branch.get("if", []), ["bool", "num", "str", "skill", "stat"], _state_variables)
+			cond_editor.changed.connect(func(conds: Array) -> void:
+				_begin_edit()
+				branch["if"] = conds.duplicate(true)
+				if is_instance_valid(n):
+					n.refresh()
 				_mark_dirty()
-				_commit_edit("编辑等待条件"))
-			inspector.add_child(wait_editor)
-			var remove_wait := Button.new()
-			remove_wait.text = "移除等待条件"
-			remove_wait.pressed.connect(func() -> void:
-				_begin_edit()
-				d.erase("wait")
-				_rebuild_keep_selection()
-				_commit_edit("移除等待条件"))
-			inspector.add_child(remove_wait)
-		else:
-			var add_wait := Button.new()
-			add_wait.text = "＋ 添加等待条件"
-			add_wait.tooltip_text = "条件不满足时暂停对话，释放场景操作；满足后继续到 links"
-			add_wait.pressed.connect(func() -> void:
-				_begin_edit()
-				d["wait"] = {"if": [["flag", "cola_taken", "==", true]]}
-				_rebuild_keep_selection()
-				_commit_edit("新增等待条件"))
-			inspector.add_child(add_wait)
+				_commit_edit("编辑等待分支条件"))
+			box.add_child(cond_editor)
+			box.add_child(_wait_branch_links_row(branch, n))
+
+		var add_branch := Button.new()
+		add_branch.text = "＋ 添加等待分支"
+		add_branch.tooltip_text = "例如：抽屉打开 -> 抽屉对话；衣架检查过 -> 衣架对话。"
+		add_branch.pressed.connect(func() -> void:
+			_begin_edit()
+			var list: Array = _wait_branches(d)
+			if list.is_empty():
+				if not (d.get("wait") is Dictionary):
+					d["wait"] = {}
+				var wait: Dictionary = d["wait"]
+				if not (wait.get("branches") is Array):
+					wait["branches"] = []
+				list = wait["branches"]
+			list.append({"if": [["bool", "new_bool", "==", true]], "links": ""})
+			_rebuild_keep_selection()
+			_commit_edit("新增等待分支"))
+		inspector.add_child(add_branch)
+
+		if branches.is_empty():
+			var add_hint := Label.new()
+			add_hint.text = "  还没有等待分支：添加后，条件满足时会自动进入该分支的对话。"
+			add_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			add_hint.add_theme_color_override("font_color", Color("9aa0a6"))
+			inspector.add_child(add_hint)
 		if graph.links_of(i).is_empty():
 			var links_hint := Label.new()
-			links_hint.text = "  提示：等待条件需要一个 links 作为恢复目标。"
+			links_hint.text = "  提示：分支的“后续对话”留空时，会回退到节点的 links。"
 			links_hint.add_theme_color_override("font_color", Color("ffb84d"))
 			inspector.add_child(links_hint)
 
+	# 房间级自由探索等待
+	if not graph.has_choices(i) and graph.ending_of(i).is_empty() and not graph.has_check(i):
+		_build_explore_editor(d, n, i)
+
 	# 场景跳转：线性节点播完后触发；分支节点请到选项里配置
-	if not graph.has_choices(i) and graph.ending_of(i).is_empty():
+	if not graph.has_choices(i) and graph.ending_of(i).is_empty() and not d.has("explore"):
 		var tr_header := Label.new()
 		tr_header.text = "— 场景跳转 —"
 		inspector.add_child(tr_header)
@@ -694,7 +979,10 @@ func _build_inspector(n: DialogueGraphNode) -> void:
 	var opt := OptionButton.new()
 	for ch in CharacterDB.all():
 		if ch is Dictionary:
-			opt.add_item("%d · %s" % [int(ch.get("pid", 0)), str(ch.get("name", ""))], int(ch.get("pid", 0)))
+			var cname := str(ch.get("name", "")).strip_edges()
+			if cname.is_empty():
+				cname = "旁白"
+			opt.add_item("%d · %s" % [int(ch.get("pid", 0)), cname], int(ch.get("pid", 0)))
 	var current_pid := int(attrs.get("pid", 1))
 	var pid_index := opt.get_item_index(current_pid)
 	if pid_index < 0:
@@ -731,12 +1019,17 @@ func _build_inspector(n: DialogueGraphNode) -> void:
 	te.text_changed.connect(func() -> void:
 		_begin_edit()
 		d["content"] = te.text
-		n.refresh()
-		refresh_preview.call()
 		_mark_dirty()
+		# 输入过程中不重建图节点/预览，避免打断焦点或输入法组合；停手或失焦后刷新。
+		_pending_content_refresh = func() -> void:
+			if is_instance_valid(n):
+				n.refresh()
+			if is_instance_valid(preview):
+				refresh_preview.call()
 		_text_undo_timer.start())
 	te.focus_exited.connect(func() -> void:
 		_text_undo_timer.stop()
+		_flush_content_refresh()
 		_commit_edit("编辑台词"))
 	inspector.add_child(te)
 
@@ -1012,7 +1305,7 @@ func _build_condition_editor(c: Dictionary) -> void:
 	inspector.add_child(header)
 
 	var editor = SHARED_CONDITION_EDITOR.new()
-	editor.setup(c.get("if", []), ["flag", "num", "str", "skill", "stat"])
+	editor.setup(c.get("if", []), ["bool", "num", "str", "skill", "stat"], _state_variables)
 	editor.changed.connect(func(conds: Array) -> void:
 		_begin_edit()
 		if conds.is_empty():
@@ -1026,7 +1319,7 @@ func _build_condition_editor(c: Dictionary) -> void:
 func _build_condition_row(c: Dictionary, cond_i: int) -> void:
 	var conds: Array = c["if"]
 	var cond: Array = conds[cond_i]
-	var vtype := str(cond[0]) if cond.size() > 0 else "flag"
+	var vtype := str(cond[0]) if cond.size() > 0 else "bool"
 	var vname := str(cond[1]) if cond.size() > 1 else ""
 	var vop := str(cond[2]) if cond.size() > 2 else "=="
 	var vval = cond[3] if cond.size() > 3 else true
@@ -1037,7 +1330,7 @@ func _build_condition_row(c: Dictionary, cond_i: int) -> void:
 	idx_label.text = "%d." % (cond_i + 1)
 	row.add_child(idx_label)
 
-	var types := ["flag", "num", "str", "skill", "stat"]
+	var types := ["bool", "num", "str", "skill", "stat"]
 	var type_opt := OptionButton.new()
 	for t in types:
 		type_opt.add_item(t)
@@ -1062,7 +1355,7 @@ func _build_condition_row(c: Dictionary, cond_i: int) -> void:
 	var val_edit := LineEdit.new()
 	val_edit.text = _cond_value_text(vtype, vval)
 	val_edit.custom_minimum_size = Vector2(64, 0)
-	val_edit.tooltip_text = "比较值（flag 填 true/false）"
+	val_edit.tooltip_text = "比较值（bool 填 true/false）"
 	row.add_child(val_edit)
 
 	var del := Button.new()
@@ -1126,7 +1419,7 @@ func _write_cond_value(cond: Array, type: String, text: String) -> void:
 func _parse_cond_value(type: String, text: String):
 	var t := text.strip_edges()
 	match type:
-		"flag":
+		"bool", "flag":
 			return t.to_lower() == "true"
 		"num", "skill", "stat":
 			if t.is_valid_int():
@@ -1136,18 +1429,57 @@ func _parse_cond_value(type: String, text: String):
 			return text
 
 func _cond_value_text(type: String, value) -> String:
-	if type == "flag":
+	if type == "bool" or type == "flag":
 		return "true" if bool(value) else "false"
 	return str(value)
 
 func _default_cond_value(type: String):
 	match type:
-		"flag":
+		"bool", "flag":
 			return true
 		"num", "skill", "stat":
 			return 0
 		_:
 			return ""
+
+
+func _normalize_var_type(type: String) -> String:
+	return "bool" if type == "flag" else type
+
+
+## 对话状态修改的变量下拉：只列状态表里对应类型的变量。
+func _build_set_variable_option(type: String, current: String, on_pick: Callable) -> OptionButton:
+	var opt := OptionButton.new()
+	opt.custom_minimum_size = Vector2(120, 0)
+	var normalized := _normalize_var_type(type)
+	var found := false
+	for item in _state_variables:
+		if not (item is Dictionary):
+			continue
+		if _normalize_var_type(str(item.get("type", "bool"))) != normalized:
+			continue
+		var name := str(item.get("name", "")).strip_edges()
+		if name.is_empty():
+			continue
+		var idx := opt.item_count
+		opt.add_item(name)
+		opt.set_item_metadata(idx, name)
+		if name == current:
+			opt.select(idx)
+			found = true
+	if not current.is_empty() and not found:
+		var idx := opt.item_count
+		opt.add_item("%s（未定义）" % current)
+		opt.set_item_metadata(idx, current)
+		opt.select(idx)
+	if opt.item_count == 0:
+		opt.add_item("（状态表里没有该类型的变量）")
+		opt.set_item_metadata(0, "")
+		opt.disabled = true
+	opt.item_selected.connect(func(idx: int) -> void:
+		var meta = opt.get_item_metadata(idx)
+		on_pick.call(str(meta) if meta != null else ""))
+	return opt
 
 # ---------- check（检定）编辑 ----------
 
@@ -1287,7 +1619,7 @@ func _build_set_editor(target: Dictionary, header_text: String) -> void:
 	add.text = "＋ 状态"
 	add.pressed.connect(func() -> void:
 		_begin_edit()
-		_ensure_set(target).append(["flag", "new_flag", "set", true])
+		_ensure_set(target).append(["bool", "new_bool", "set", true])
 		_rebuild_keep_selection()
 		_commit_edit("新增状态修改"))
 	inspector.add_child(add)
@@ -1295,7 +1627,7 @@ func _build_set_editor(target: Dictionary, header_text: String) -> void:
 func _build_set_row(target: Dictionary, set_i: int) -> void:
 	var list: Array = target["set"]
 	var item: Array = list[set_i]
-	var vtype := str(item[0]) if item.size() > 0 else "flag"
+	var vtype := str(item[0]) if item.size() > 0 else "bool"
 	var vname := str(item[1]) if item.size() > 1 else ""
 	var vop := str(item[2]) if item.size() > 2 else "set"
 	var has_value := vop != "toggle"
@@ -1307,26 +1639,35 @@ func _build_set_row(target: Dictionary, set_i: int) -> void:
 	idx_label.text = "%d." % (set_i + 1)
 	row.add_child(idx_label)
 
-	var types := ["flag", "num", "str", "check"]
+	var types := ["bool", "num", "str", "check"]
 	var type_opt := OptionButton.new()
 	for t in types:
 		type_opt.add_item(t)
 	type_opt.select(maxi(0, types.find(vtype)))
-	type_opt.tooltip_text = "类型：flag/num/str 改变量；check 做技能检定"
+	type_opt.tooltip_text = "类型：bool/num/str 改变量；check 做技能检定"
 	row.add_child(type_opt)
 
-	var var_edit := LineEdit.new()
-	var_edit.text = vname
-	var_edit.custom_minimum_size = Vector2(80, 0)
-	var_edit.tooltip_text = "技能名" if vtype == "check" else "变量名（蛇形命名）"
-	row.add_child(var_edit)
+	var var_edit: LineEdit = null
+	if vtype == "check" or _state_variables.is_empty():
+		var_edit = LineEdit.new()
+		var_edit.text = vname
+		var_edit.custom_minimum_size = Vector2(80, 0)
+		var_edit.tooltip_text = "技能名" if vtype == "check" else "变量名（蛇形命名）"
+		row.add_child(var_edit)
+	else:
+		row.add_child(_build_set_variable_option(vtype, vname, func(name: String) -> void:
+			_begin_edit()
+			while item.size() < 3:
+				item.append(null)
+			item[1] = name
+			_commit_edit("编辑状态变量")))
 
 	var ops := ["regular", "hard", "extreme"] if vtype == "check" else ["set", "add", "toggle"]
 	var op_opt := OptionButton.new()
 	for o in ops:
 		op_opt.add_item(o)
 	op_opt.select(maxi(0, ops.find(vop)))
-	op_opt.tooltip_text = "检定难度" if vtype == "check" else "set=赋值 / add=数字加 / toggle=flag 翻转"
+	op_opt.tooltip_text = "检定难度" if vtype == "check" else "set=赋值 / add=数字加 / toggle=bool 翻转"
 	row.add_child(op_opt)
 
 	var val_edit := LineEdit.new()
@@ -1380,19 +1721,20 @@ func _build_set_row(target: Dictionary, set_i: int) -> void:
 		_rebuild_keep_selection()
 		_commit_edit("修改状态操作"))
 
-	var_edit.focus_entered.connect(_begin_edit)
-	var_edit.text_submitted.connect(func(t: String) -> void:
-		_begin_edit()
-		while item.size() < 3:
-			item.append(null)
-		item[1] = t.strip_edges()
-		_commit_edit("编辑状态变量"))
-	var_edit.focus_exited.connect(func() -> void:
-		_begin_edit()
-		while item.size() < 3:
-			item.append(null)
-		item[1] = var_edit.text.strip_edges()
-		_commit_edit("编辑状态变量"))
+	if var_edit != null:
+		var_edit.focus_entered.connect(_begin_edit)
+		var_edit.text_submitted.connect(func(t: String) -> void:
+			_begin_edit()
+			while item.size() < 3:
+				item.append(null)
+			item[1] = t.strip_edges()
+			_commit_edit("编辑状态变量"))
+		var_edit.focus_exited.connect(func() -> void:
+			_begin_edit()
+			while item.size() < 3:
+				item.append(null)
+			item[1] = var_edit.text.strip_edges()
+			_commit_edit("编辑状态变量"))
 
 	if has_value:
 		val_edit.focus_entered.connect(_begin_edit)

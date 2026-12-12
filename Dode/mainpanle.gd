@@ -15,6 +15,15 @@ var _typing_tween: Tween
 ## 手柄刚选中选项的那一帧置位，用来挡住同帧的推进逻辑（防止把新台词立刻跳过）
 var _choice_just_selected: bool = false
 
+## 统一结束原因。
+const END_NATURAL := "natural"
+const END_ENDING := "ending"
+const END_TRANSITION := "transition"
+const END_INTERRUPTED := "interrupted"
+const END_START_FAILED := "start_failed"
+## 主线对话被房间探索接管：不是剧情终止，探索结束后会启动新对话。
+const END_EXPLORATION := "exploration"
+
 ## 结局横幅展示后，游戏层可用它感知结局
 signal dialogue_ended(ending_id: String)
 
@@ -22,11 +31,25 @@ signal dialogue_ended(ending_id: String)
 signal dialogue_started(entry_name: String)
 ## 一段对话正常结束（走到无 links/无选项/无结局的节点）时发出
 signal dialogue_finished(entry_name: String)
+## 带会话 ID 的自然结束，供探索/房间按会话过滤过期事件。
+signal dialogue_finished_session(session_id: int, entry_name: String)
 
-## 对话等待外部状态变化：面板暂停、释放场景操作；条件满足后等待玩家继续
+## 新会话建立：在真正显示第一条台词之前发出，便于外部先绑定回调（含空文本同步结束的情况）。
+signal dialogue_session_started(session_id: int, entry_name: String)
+## 统一终止通知：携带会话 ID 与结束原因。旧信号继续保留。
+signal dialogue_terminated(session_id: int, reason: String)
+## 启动失败：入口为空、文件读取失败或找不到 DialogueName。
+signal dialogue_start_failed(entry_name: String)
+
+## 对话等待外部状态变化：面板暂停、释放场景操作；任一分支条件满足后自动续接
 signal dialogue_paused(entry_name: String)
 signal dialogue_wait_ready(entry_name: String)
 signal dialogue_resumed(entry_name: String)
+
+## 房间级自由探索：主线暂停，房间创建 RoomExplorationSession。
+signal exploration_requested(context: Dictionary)
+signal exploration_resolved(session_id: int, target_link: String)
+signal exploration_cancelled(session_id: int, reason: String)
 
 ## 面板加载完后自动播放的入口；留空则由外部显式调用 start_dialogue
 @export var auto_start_entry: String = ""
@@ -45,6 +68,10 @@ const AUTO_NEXT_SCENE: bool = false
 var _dialogue_over: bool = false
 ## 当前是否有对话在播放（供外部判断是否冻结角色输入）
 var _active: bool = false
+## 当前对话会话 ID；每次 start_dialogue 递增。
+var _session_id := 0
+## 是否有一个尚未终止的会话（结局也算已终止，但保留展示）。
+var _session_open := false
 ## 当前说话人立绘路径（已解析，暂未渲染）
 var _current_avatar: String = ""
 ## 检定结果卡（GameState.check_resolved）
@@ -53,16 +80,21 @@ var _check_popup: Control
 var _awaiting_check: bool = false
 ## 关闭结果卡的那一帧挡住 ADVANCE，避免跳句
 var _skip_advance_frame: bool = false
+## 推进键必须“按下一次”才推进一句；按住时的系统重复不会连续跳文本。
+var _advance_armed: bool = true
 ## 被动检定：本节点台词打完后自动掷
 var _pending_check: Dictionary = {}
 ## 结果卡关闭后要执行的跳转
 var _check_after: Callable
-## 等待外部状态变化：条件满足后自动继续到 links
+## 等待外部状态变化：支持多个「条件 -> 后续对话」分支，任一条件满足后自动续接
 var _waiting := false
 var _wait_ready := false
-var _wait_conditions: Array = []
+## [{ "if": Array, "links": String }, ...]
+var _wait_branches: Array = []
 var _wait_resume_name := ""
 var _wait_entry := ""
+## 房间探索请求的递增 ID，供 session/UI/日志区分。
+var _exploration_id := 0
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -101,21 +133,50 @@ func load_dialogue_file(path: String = "") -> bool:
 	current_dialogue_path = target
 	return true
 
-## 从指定 DialogueName 开始播放；找不到返回 false
+## 从指定 DialogueName 开始播放；找不到返回 false。
+## 校验通过后才中断旧会话，避免“新入口不存在”把当前对话误终止。
 func start_dialogue(entry_name: String) -> bool:
 	if entry_name.is_empty():
+		Debug.narrative("dialogue", "start failed: 入口为空")
+		dialogue_start_failed.emit(entry_name)
 		return false
 	if dialogues.is_empty() and not load_dialogue_file():
+		Debug.narrative("dialogue", "start failed: 对话文件读取失败 %s" % current_dialogue_path)
+		dialogue_start_failed.emit(entry_name)
 		return false
 	var idx := _find_by_name(entry_name)
 	if idx == -1:
+		Debug.narrative("dialogue", "start failed: 找不到入口 %s（文件 %s）" % [entry_name, current_dialogue_path])
 		push_warning("找不到对话入口: " + entry_name)
+		dialogue_start_failed.emit(entry_name)
 		return false
+	if _session_open:
+		terminate_dialogue(END_INTERRUPTED)
+	_session_id += 1
+	_session_open = true
 	_reset_runtime()
+	# 启动时按着推进键（例如刚用它关掉检定结果卡）则不武装，
+	# 必须松开再按才推进第一句；没按着时正常武装。
+	_advance_armed = not InputManager.is_pressed(InputManager.ADVANCE)
 	show()
+	Debug.narrative("dialogue", "start session=%d entry=%s file=%s" % [_session_id, entry_name, current_dialogue_path])
+	# 先建立会话、再显示台词：空文本节点同步结束时，外部已经能按 session_id 绑定回调。
+	dialogue_session_started.emit(_session_id, entry_name)
 	_show_dialogue(idx)
 	dialogue_started.emit(entry_name)
 	return true
+
+
+## 当前已加载的对话里是否有该入口。
+func has_dialogue_entry(entry_name: String) -> bool:
+	return _find_by_name(entry_name) != -1
+
+
+## 统一终止入口：清理运行时并发 dialogue_terminated。
+## 结局需要保留横幅时由 _show_ending() 内部以 keep_display 调用。
+func terminate_dialogue(reason: String = END_INTERRUPTED) -> void:
+	_end_session(reason, reason == END_ENDING)
+
 
 ## 播放某个 Scene（章节）的第一条对话（按数组顺序）
 func start_scene(scene_name: String) -> bool:
@@ -125,17 +186,45 @@ func start_scene(scene_name: String) -> bool:
 	push_warning("找不到章节: " + scene_name)
 	return false
 
-## 结束当前对话：清运行时状态、隐藏面板、发 dialogue_finished
+
+## 结束当前对话：清运行时状态、隐藏面板、发 dialogue_finished + dialogue_terminated。
 func stop_dialogue() -> void:
-	if not _active and not _waiting:
+	if not _session_open:
+		# 兼容旧调用：没有活动会话时只清理残留展示。
+		if _active or _waiting:
+			_reset_runtime()
+			_active = false
+			hide()
 		return
-	var finished_name := ""
+	_end_session(END_NATURAL)
+
+
+## 统一会话结束：只对“尚未终止”的会话生效，避免重复通知。
+## keep_display=true 时保留结局横幅等展示状态，只清运行时。
+func _end_session(reason: String, keep_display := false) -> bool:
+	if not _session_open:
+		return false
+	var sid := _session_id
+	var last_name := _current_node_name()
+	_session_open = false
+	if keep_display:
+		_clear_session_runtime()
+	else:
+		_reset_runtime()
+		hide()
+		_active = false
+	if reason == END_NATURAL:
+		dialogue_finished.emit(last_name)
+		dialogue_finished_session.emit(sid, last_name)
+	Debug.narrative("dialogue", "end session=%d reason=%s last=%s" % [sid, reason, last_name])
+	dialogue_terminated.emit(sid, reason)
+	return true
+
+
+func _current_node_name() -> String:
 	if current_index >= 0 and current_index < dialogues.size():
-		finished_name = str(dialogues[current_index].get("dialogue_name", ""))
-	_reset_runtime()
-	_active = false
-	hide()
-	dialogue_finished.emit(finished_name)
+		return str(dialogues[current_index].get("dialogue_name", ""))
+	return ""
 
 func is_active() -> bool:
 	return _active
@@ -148,6 +237,10 @@ func is_waiting() -> bool:
 ## 显示一条不进入对话队列的观察/旁白文本（物件点击、房间初始描述等）。
 ## 不占用对话推进逻辑，玩家点其他物件时会直接替换。
 func show_narration(speaker: String, text: String) -> void:
+	var preview := text.replace("\n", " ⏎ ")
+	if preview.length() > 120:
+		preview = preview.substr(0, 120) + "…"
+	Debug.narrative("narration", "%s: %s" % [speaker, preview])
 	if _typing_tween:
 		_typing_tween.kill()
 		_typing_tween = null
@@ -165,30 +258,36 @@ func show_narration(speaker: String, text: String) -> void:
 	speak_text.visible_ratio = 1.0
 	show()
 
-## 重新开始前清掉上一次的运行时残留
-func _reset_runtime() -> void:
+## 只清运行时逻辑，不动展示状态（结局横幅由调用方决定是否保留）。
+func _clear_session_runtime() -> void:
 	if _typing_tween:
 		_typing_tween.kill()
 		_typing_tween = null
 	_typing = false
 	_choice_just_selected = false
-	_dialogue_over = false
 	_awaiting_check = false
 	_skip_advance_frame = false
 	_pending_check = {}
 	_check_after = Callable()
 	_waiting = false
 	_wait_ready = false
-	_wait_conditions = []
+	_wait_branches = []
 	_wait_resume_name = ""
 	_wait_entry = ""
 	if _check_popup != null:
 		_check_popup.hide()
 	_clear_choices()
+
+
+## 重新开始前清掉上一次的运行时残留（含展示状态）。
+func _reset_runtime() -> void:
+	_clear_session_runtime()
+	_dialogue_over = false
 	if has_node("EndingBanner"):
 		$EndingBanner.hide()
 
 func _process(_delta: float) -> void:
+	var advance := _consume_advance_press()
 	if _awaiting_check:
 		return
 	if _skip_advance_frame:
@@ -197,10 +296,27 @@ func _process(_delta: float) -> void:
 	# 手柄选中选项的那一帧跳过推进，避免把新台词立刻跳过
 	if _choice_just_selected:
 		_choice_just_selected = false
-	elif _wait_ready and InputManager.just_pressed(InputManager.ADVANCE):
+	elif _wait_ready and advance:
 		_resume_from_wait()
-	elif _active and not _dialogue_over and InputManager.just_pressed(InputManager.ADVANCE):
+	elif _active and not _dialogue_over and advance:
 		_advance()
+
+
+## 空格/回车/手柄 A：一次物理按下只推进一句。
+## 触发对话时如果按键还按着（例如刚才用它关掉检定结果卡），必须松开再按，
+## 避免系统按键重复把整段对话自动播完。
+func _consume_advance_press() -> bool:
+	var pressed_now := InputManager.is_pressed(InputManager.ADVANCE)
+	var just := InputManager.just_pressed(InputManager.ADVANCE)
+	if not pressed_now:
+		# 已经松开：重新武装。这里不看 just_pressed——松开后它可能还会迟到一帧，
+		# 不能把它当成一次新的按下。
+		_advance_armed = true
+		return false
+	if not _advance_armed or not just:
+		return false
+	_advance_armed = false
+	return true
 
 func _on_check_resolved(result: Dictionary) -> void:
 	_awaiting_check = true
@@ -240,10 +356,12 @@ func _show_next() -> void:
 
 func _goto_name(target_name: String) -> void:
 	if target_name.is_empty():
+		Debug.narrative("dialogue", "goto 空目标 -> 结束对话")
 		stop_dialogue()
 		return
 	var next_index := _find_by_name(target_name)
 	if next_index == -1:
+		Debug.narrative("dialogue", "goto 找不到目标 %s（当前文件 %s）" % [target_name, current_dialogue_path])
 		push_warning("找不到对话目标: " + target_name)
 		stop_dialogue()
 		return
@@ -257,6 +375,8 @@ func _run_dialogue_check(check: Dictionary, fallback_target: String) -> void:
 	var bonus := int(check.get("bonus", 0))
 	var penalty := int(check.get("penalty", 0))
 	var result := GameState.roll_check(skill, difficulty, bonus, penalty)
+	Debug.narrative("dialogue", "check skill=%s difficulty=%s success=%s roll=%s" % [
+		skill, difficulty, str(result.get("success", false)), str(result.get("roll", ""))])
 	var success_target := str(check.get("success", ""))
 	var failure_target := str(check.get("failure", ""))
 	if success_target.is_empty():
@@ -277,6 +397,31 @@ func _find_by_name(target_name: String) -> int:
 			return i
 	return -1
 
+
+## 把当前节点写入叙事日志：名称、场景、文本预览、wait/transition/ending 等。
+func _log_node(d: Dictionary, index: int) -> void:
+	var preview := str(d.get("text", "")).replace("\n", " ")
+	if preview.length() > 60:
+		preview = preview.substr(0, 60) + "…"
+	var extra: Array[String] = []
+	var wait_data = d.get("wait", {})
+	if wait_data is Dictionary and not wait_data.is_empty():
+		extra.append("wait")
+	var transition := str(d.get("transition", "")).strip_edges()
+	if not transition.is_empty():
+		extra.append("transition=" + transition)
+	var ending = d.get("ending", {})
+	if ending is Dictionary and not ending.is_empty():
+		extra.append("ending=" + str(ending.get("id", "")))
+	var choices = d.get("choices", [])
+	if choices is Array and not choices.is_empty():
+		extra.append("choices=%d" % choices.size())
+	Debug.narrative("dialogue", "show #%d %s scene=%s text=\"%s\" %s" % [
+		index, str(d.get("dialogue_name", "")), str(d.get("scene", "")), preview,
+		" ".join(extra)])
+	if wait_data is Dictionary and not wait_data.is_empty():
+		Debug.narrative("wait", "node %s wait=%s" % [str(d.get("dialogue_name", "")), JSON.stringify(wait_data)])
+
 # 显示第 index 条对话（index 是对话在数组中的下标）
 func _show_dialogue(index: int) -> void:
 	if index < 0 or index >= dialogues.size():
@@ -284,6 +429,7 @@ func _show_dialogue(index: int) -> void:
 		return
 	current_index = index
 	var d: Dictionary = dialogues[current_index]
+	_log_node(d, index)
 
 	_active = true
 	_dialogue_over = false
@@ -304,7 +450,9 @@ func _show_dialogue(index: int) -> void:
 		speaker_name = CharacterDB.name_for(pid)
 	if not keep_previous:
 		$DialogueBox/Margin/VBox/Line/SpeakerText.add_theme_color_override("font_color", CharacterDB.color_for(pid))
-		$DialogueBox/Margin/VBox/Line/SpeakerText.text = "%s:" % speaker_name
+		# 空名字 = 旁白：不显示说话人，也不要留下一个孤立的冒号。
+		var display_name := speaker_name.strip_edges()
+		$DialogueBox/Margin/VBox/Line/SpeakerText.text = "" if display_name.is_empty() else "%s:" % display_name
 
 	# 立绘：节点里没写就用角色表里的默认立绘
 	_current_avatar = str(d.get("avatar", ""))
@@ -347,6 +495,7 @@ func _skip_typing() -> void:
 func _typing_finished() -> void:
 	_typing = false
 	var d: Dictionary = dialogues[current_index]
+	Debug.narrative("dialogue", "typing_finished %s" % str(d.get("dialogue_name", "")))
 	var ending: Dictionary = d.get("ending", {})
 	if not ending.is_empty():
 		_show_ending(ending)
@@ -356,6 +505,8 @@ func _typing_finished() -> void:
 		_pending_check = {}
 		_run_dialogue_check(check, str(d.get("links", "")))
 		return
+	if _begin_exploration_if_present(d):
+		return
 	if _pause_if_waiting(d):
 		return
 	var transition_id := str(d.get("transition", "")).strip_edges()
@@ -363,38 +514,208 @@ func _typing_finished() -> void:
 		var result: Dictionary = TransitionController.request(transition_id, self)
 		if bool(result.get("ok", false)):
 			return
+		Debug.narrative("transition", "节点 %s 跳转失败 %s: %s" % [
+			str(d.get("dialogue_name", "")), transition_id, str(result.get("error", ""))])
 		push_warning("[Dialogue] 节点跳转失败 %s: %s" % [transition_id, str(result.get("error", ""))])
 	_update_choices(d)
 
 
-## 节点带 wait 条件且当前不满足时：暂停对话，释放场景操作。
-func _pause_if_waiting(d: Dictionary) -> bool:
+## 房间级自由探索：主线不自动恢复，交给房间创建 RoomExplorationSession。
+func _begin_exploration_if_present(d: Dictionary) -> bool:
+	var explore = d.get("explore", {})
+	if not (explore is Dictionary) or explore.is_empty():
+		return false
+	var existing_wait = d.get("wait", {})
+	if existing_wait is Dictionary and not existing_wait.is_empty():
+		push_warning("[Dialogue] 节点 %s 同时配置了 wait 和 explore，优先 explore"
+			% str(d.get("dialogue_name", "")))
+	var context := _build_exploration_context(d, explore)
+	context["source_dialogue_session_id"] = _session_id
+	context["dialogue_path"] = current_dialogue_path
+	context["node_name"] = str(d.get("dialogue_name", ""))
+	_exploration_id += 1
+	context["exploration_id"] = _exploration_id
+	Debug.narrative("explore", "request id=%d node=%s exits=%d default=%s" % [
+		_exploration_id, context["node_name"], context.get("exits", []).size(),
+		str(context.get("default_link", ""))])
+	if exploration_requested.get_connections().is_empty():
+		# 没有房间宿主：不能静默卡死，按默认出口继续并明确报错。
+		push_error("[Dialogue] explore 节点没有房间监听: " + context["node_name"])
+		var fallback := str(context.get("default_link", ""))
+		if not fallback.is_empty():
+			_goto_name(fallback)
+		else:
+			stop_dialogue()
+		return true
+	# 先结束主线会话，再交给房间：房间可能在 exploration_requested 的同步回调里
+	# 立即播放“无条件出口”，此时绝不能把新对话会话当成旧主线结束掉。
+	_end_session(END_EXPLORATION, false)
+	exploration_requested.emit(context)
+	return true
+
+
+func _build_exploration_context(d: Dictionary, explore: Dictionary) -> Dictionary:
+	var exits: Array = []
+	var raw_exits = explore.get("exits", [])
+	if raw_exits is Array:
+		for raw in raw_exits:
+			if not (raw is Dictionary):
+				continue
+			var conds = raw.get("if", [])
+			if not (conds is Array):
+				push_warning("[Dialogue] explore 分支条件不是数组: " + str(raw))
+				continue
+			var links := str(raw.get("links", "")).strip_edges()
+			if links.is_empty():
+				push_warning("[Dialogue] explore 分支缺少 links，已跳过: " + str(raw))
+				continue
+			var id := str(raw.get("id", links)).strip_edges()
+			if id.is_empty():
+				id = links
+			var label := str(raw.get("label", id)).strip_edges()
+			if label.is_empty():
+				label = id
+			exits.append({
+				"id": id,
+				"label": label,
+				"if": conds.duplicate(true),
+				"links": links,
+			})
+	var default_link := str(explore.get("default_link", "")).strip_edges()
+	if default_link.is_empty():
+		var node_links := str(d.get("links", "")).strip_edges()
+		if not node_links.is_empty():
+			push_error("[Dialogue] explore 节点缺少 default_link，使用节点 links 回退: "
+				+ str(d.get("dialogue_name", "")))
+			default_link = node_links
+		else:
+			push_error("[Dialogue] explore 节点缺少 default_link: "
+				+ str(d.get("dialogue_name", "")))
+	var end_label := str(explore.get("end_label", "")).strip_edges()
+	if end_label.is_empty():
+		end_label = "结束探索"
+	return {
+		"prompt": str(explore.get("prompt", "")).strip_edges(),
+		"end_label": end_label,
+		"default_link": default_link,
+		"exits": exits,
+		# 默认事件驱动：条件满足立即播放对应对话，不再显示“结束探索”。
+		"auto_trigger": bool(explore.get("auto_trigger", true)),
+	}
+
+
+## 探索结束后由房间调用：恢复源对话文件并启动选中的剧情。
+func start_exploration_outcome(context: Dictionary, target_link: String) -> bool:
+	if context.is_empty():
+		push_error("[Dialogue] exploration outcome: context 为空")
+		return false
+	var path := str(context.get("dialogue_path", "")).strip_edges()
+	if not path.is_empty() and current_dialogue_path != path:
+		if not load_dialogue_file(path):
+			push_error("[Dialogue] exploration outcome: 无法加载源对话文件 " + path)
+			return false
+	var target := target_link.strip_edges()
+	exploration_resolved.emit(int(context.get("exploration_id", 0)), target)
+	if target.is_empty():
+		push_error("[Dialogue] exploration outcome 目标为空，拒绝静默结束: "
+			+ str(context.get("node_name", "")))
+		return false
+	if _find_by_name(target) == -1:
+		var fallback := str(context.get("default_link", "")).strip_edges()
+		push_error("[Dialogue] exploration outcome 目标不存在: %s，尝试默认 %s" % [target, fallback])
+		if fallback.is_empty() or fallback == target or _find_by_name(fallback) == -1:
+			return false
+		target = fallback
+	return start_dialogue(target)
+
+
+## 探索被取消/场景切换时清理（不由 mainpanle 评估出口）。
+func cancel_exploration(reason: String) -> void:
+	exploration_cancelled.emit(_exploration_id, reason)
+
+
+## 读取等待分支，兼容旧的 wait.if（单条件 + 节点 links）。
+## 返回 [{ "if": Array, "links": String }, ...]，links 已回退到节点 links。
+func _wait_branches_of(d: Dictionary) -> Array:
 	var wait = d.get("wait", {})
 	if not (wait is Dictionary) or wait.is_empty():
+		return []
+	var node_links := str(d.get("links", ""))
+	var out: Array = []
+	var raw_branches = wait.get("branches", [])
+	if raw_branches is Array:
+		for raw in raw_branches:
+			if not (raw is Dictionary):
+				continue
+			var conds = raw.get("if", [])
+			if not (conds is Array) or conds.is_empty():
+				continue
+			var target := str(raw.get("links", ""))
+			if target.is_empty():
+				target = node_links
+			out.append({"if": conds.duplicate(true), "links": target})
+	if out.is_empty():
+		var legacy_conds = wait.get("if", [])
+		if legacy_conds is Array and not legacy_conds.is_empty():
+			var legacy_target := str(wait.get("links", ""))
+			if legacy_target.is_empty():
+				legacy_target = node_links
+			out.append({"if": legacy_conds.duplicate(true), "links": legacy_target})
+	return out
+
+
+## 节点带 wait 分支：任一条件已满足就直接续接到对应分支；
+## 都不满足时暂停对话、释放场景操作，等状态变化后自动续接。
+func _pause_if_waiting(d: Dictionary) -> bool:
+	var branches := _wait_branches_of(d)
+	if branches.is_empty():
 		return false
-	var conds = wait.get("if", [])
-	if not (conds is Array) or conds.is_empty():
-		return false
-	if GameState.evaluate_conditions(conds):
-		return false
+	_wait_entry = str(d.get("dialogue_name", ""))
+	_wait_branches = branches
+	Debug.narrative("wait", "eval %s branches=%d" % [_wait_entry, branches.size()])
+	for i in branches.size():
+		var branch: Dictionary = branches[i]
+		var matched := GameState.evaluate_conditions(branch.get("if", []))
+		Debug.narrative("wait", "branch %d if=%s => %s links=%s" % [
+			i, JSON.stringify(branch.get("if", [])), str(matched), str(branch.get("links", ""))])
+		if matched:
+			# 进入节点时条件已满足：直接进入该分支，不再暂停。
+			_waiting = true
+			_wait_ready = true
+			_wait_resume_name = str(branch.get("links", ""))
+			dialogue_wait_ready.emit(_wait_entry)
+			_resume_from_wait()
+			return true
 	_waiting = true
 	_wait_ready = false
-	_wait_conditions = conds.duplicate(true)
-	_wait_resume_name = str(d.get("links", ""))
-	_wait_entry = str(d.get("dialogue_name", ""))
+	_wait_resume_name = ""
 	_active = false
 	_clear_choices()
+	Debug.narrative("wait", "pause %s（所有分支都不满足） vars=%s" % [
+		_wait_entry, JSON.stringify(GameState.vars)])
 	dialogue_paused.emit(_wait_entry)
 	return true
 
 
-## 外部状态变化：条件满足后先等玩家继续，保留当前物件描述可见。
+## 外部状态变化：任一分支条件满足就自动进入该分支的后续对话。
 func _on_state_changed(_var_name: String, _old_value, _new_value) -> void:
 	if not _waiting or _wait_ready:
 		return
-	if GameState.evaluate_conditions(_wait_conditions):
-		_wait_ready = true
-		dialogue_wait_ready.emit(_wait_entry)
+	Debug.narrative("wait", "state_changed while waiting %s: %s %s -> %s" % [
+		_wait_entry, _var_name, _old_value, _new_value])
+	for i in _wait_branches.size():
+		var branch = _wait_branches[i]
+		if not (branch is Dictionary):
+			continue
+		var matched := GameState.evaluate_conditions(branch.get("if", []))
+		Debug.narrative("wait", "branch %d if=%s => %s links=%s" % [
+			i, JSON.stringify(branch.get("if", [])), str(matched), str(branch.get("links", ""))])
+		if matched:
+			_wait_ready = true
+			_wait_resume_name = str(branch.get("links", ""))
+			dialogue_wait_ready.emit(_wait_entry)
+			_resume_from_wait()
+			return
 
 
 func _resume_from_wait() -> void:
@@ -406,9 +727,10 @@ func _resume_from_wait() -> void:
 	show()
 	var resume_name := _wait_resume_name
 	var entry := _wait_entry
-	_wait_conditions = []
+	_wait_branches = []
 	_wait_resume_name = ""
 	_wait_entry = ""
+	Debug.narrative("wait", "resume %s -> %s" % [entry, "(无后续，结束)" if resume_name.is_empty() else resume_name])
 	dialogue_resumed.emit(entry)
 	if resume_name.is_empty():
 		stop_dialogue()
@@ -418,12 +740,15 @@ func _resume_from_wait() -> void:
 # 结局节点：显示标题横幅、锁推进、发信号、记录结局并存档
 func _show_ending(ending: Dictionary) -> void:
 	var ending_id := str(ending.get("id", ""))
+	Debug.narrative("dialogue", "ending id=%s title=%s" % [ending_id, str(ending.get("title", ""))])
 	$EndingBanner/EndingCenter/EndingTitle.text = str(ending.get("title", ""))
 	$EndingBanner/EndingCenter/EndingSubtitle.text = str(ending.get("subtitle", ""))
 	$EndingBanner.show()
 	_dialogue_over = true
 	dialogue_ended.emit(ending_id)
 	GameState.record_ending(ending_id)
+	# 结局纳入统一生命周期：会话终止，但保留结局横幅展示。
+	_end_session(END_ENDING, true)
 	# 结局节点可用 transition 自动进入下一章节；失败时保留结局横幅。
 	var transition_id := str(ending.get("transition", "")).strip_edges()
 	if not transition_id.is_empty():
@@ -493,6 +818,8 @@ func _clear_choices() -> void:
 # 点击某个选项：先应用选项级 set，再跳到它指向的对话
 func _on_choice_selected(choice: Dictionary) -> void:
 	_choice_just_selected = true
+	Debug.narrative("dialogue", "choice \"%s\" links=%s transition=%s" % [
+		str(choice.get("text", "")), str(choice.get("links", "")), str(choice.get("transition", ""))])
 	GameState.apply_effects(choice.get("set", []))
 	var transition_id := str(choice.get("transition", "")).strip_edges()
 	if not transition_id.is_empty():

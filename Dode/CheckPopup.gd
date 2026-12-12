@@ -59,5 +59,8 @@ func show_result(result: Dictionary) -> void:
 
 
 func _dismiss() -> void:
+	# 释放焦点：否则空格/回车会继续激活这张已隐藏的“继续”按钮，
+	# 既可能重复触发 dismissed，也会干扰对话推进。
+	_button.release_focus()
 	hide()
 	dismissed.emit()

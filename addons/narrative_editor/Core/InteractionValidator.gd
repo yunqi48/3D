@@ -5,7 +5,7 @@ extends RefCounted
 ## 不做运行时语义模拟，只保证图能稳定编辑和被解释器加载。
 
 const ACTIONS := preload("res://addons/narrative_editor/Core/ActionRegistry.gd")
-const CONDITION_TYPES := ["flag", "num", "str", "unlocked", "skill", "stat"]
+const CONDITION_TYPES := ["bool", "flag", "num", "str", "unlocked", "skill", "stat"]
 const OPS := ["==", "!=", ">", "<", ">=", "<="]
 
 
@@ -38,6 +38,14 @@ static func validate(data: Dictionary) -> Array:
 										str(issue.get("code", "bad_action")),
 										"%s/state%d" % [target, i + 1],
 										str(issue.get("message", "")))
+				var skill_actions = hotspot.get("skill_success_actions", [])
+				if skill_actions is Array:
+					for action in skill_actions:
+						for issue in ACTIONS.validate(action):
+							_add(issues, str(issue.get("level", "error")),
+								str(issue.get("code", "bad_action")),
+								target + "/skill_success_actions",
+								str(issue.get("message", "")))
 
 	var functions = data.get("functions", {})
 	if functions is Dictionary:

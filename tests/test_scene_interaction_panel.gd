@@ -34,15 +34,107 @@ func run(t) -> void:
 	t.expect_true(panel.validate_current() is Array, "交互校验入口")
 
 	panel.set_state_variables([
-		{"name": "cola_taken", "type": "flag", "scope": "scene"},
+		{"name": "cola", "type": "bool", "scope": "scene"},
 		{"name": "trust", "type": "num", "scope": "scene"},
 	])
+	# 真实数据里的书桌已改为“主动检定成功动作”，这里给测试补一个 skill_check 以覆盖分支 UI。
+	var current_data: Dictionary = panel.get("data")
+	var desk: Dictionary = current_data["hotspots"]["desk"]
+	var desk_states: Array = desk.get("states", [])
+	if desk_states.is_empty():
+		desk_states.append({"if": [], "text": ""})
+		desk["states"] = desk_states
+	var desk_actions: Array = desk_states[0].get("actions", [])
+	if not (desk_actions is Array):
+		desk_actions = []
+	desk_actions.append({
+		"type": "skill_check", "skill": "侦查", "difficulty": "regular", "success": [], "failure": [],
+	})
+	desk_states[0]["actions"] = desk_actions
 	panel.focus_hotspot("desk")
 	var selectors: Array = []
 	_collect_selectors(panel.get("_inspector"), selectors)
 	t.expect_true(selectors.size() > 0, "物品编辑器出现变量下拉")
-	t.expect_true(selectors[0].selected_name() in ["cola_taken", "trust"], "变量下拉有值")
+	t.expect_true(selectors[0].selected_name() in ["cola", "trust"], "变量下拉有值")
+	t.expect_true(_has_label(panel.get("_inspector"), "成功时"), "技能检定显示成功分支标题")
+
+	# 技能检定分支结构化编辑：成功分支里追加 set_flag 后应出现新的变量下拉。
+	var skill_action = _find_action(current_data["hotspots"]["desk"], "skill_check")
+	if skill_action != null:
+		skill_action["success"] = [
+			{"type": "set_flag", "kind": "bool", "name": "cola", "op": "set", "value": true},
+		]
+		panel.call("_build_object_inspector")
+		var branch_selectors: Array = []
+		_collect_selectors(panel.get("_inspector"), branch_selectors)
+		t.expect_true(branch_selectors.size() >= 2, "技能检定成功分支出现结构化变量下拉")
+
+		# 点成功分支底部的「＋ 追加」应真的向 success 数组追加一个默认 set_flag。
+		skill_action["success"] = []
+		panel.call("_build_object_inspector")
+		var add_buttons: Array = []
+		_collect_buttons(panel.get("_inspector"), "＋ 追加", add_buttons)
+		t.expect(add_buttons.size(), 3, "检定成功动作 + 成功/失败分支各一个追加按钮")
+		var success_add: Button = null
+		for btn in add_buttons:
+			if str(btn.tooltip_text).contains("成功时"):
+				success_add = btn
+				break
+		t.expect_true(success_add != null, "找到成功分支追加按钮")
+		if success_add != null:
+			success_add.pressed.emit()
+			var after_add: Dictionary = panel.get("data")
+			var after_skill = _find_action(after_add["hotspots"]["desk"], "skill_check")
+			t.expect(after_skill["success"].size(), 1, "追加按钮向成功分支添加动作")
+			t.expect(str(after_skill["success"][0].get("type", "")), "set_flag", "默认追加 set_flag")
+
+			# 六种分支动作都能渲染出结构化控件。
+			after_skill["success"] = [
+				{"type": "set_flag", "kind": "bool", "name": "cola", "op": "set", "value": true},
+				{"type": "play_dialogue", "entry": "accidental_home.008"},
+				{"type": "unlock_hotspot", "hotspot": "desk"},
+				{"type": "change_transition", "transition_id": "leave_home"},
+				{"type": "leave_scene"},
+				{"type": "skill_check", "skill": "侦查", "difficulty": "regular", "success": [], "failure": []},
+			]
+			panel.call("_build_object_inspector")
+			t.expect(_count_labels(panel.get("_inspector"), "成功时 · 动作"), 6, "六种分支动作都能渲染")
 	panel.free()
+
+
+func _find_action(hotspot: Dictionary, action_type: String):
+	for row in hotspot.get("states", []):
+		if not (row is Dictionary):
+			continue
+		for action in row.get("actions", []):
+			if action is Dictionary and str(action.get("type", "")) == action_type:
+				return action
+	return null
+
+
+func _collect_buttons(node: Node, text: String, out: Array) -> void:
+	for child in node.get_children():
+		if child is Button and str(child.text) == text:
+			out.append(child)
+		_collect_buttons(child, text, out)
+
+
+func _count_labels(node: Node, prefix: String) -> int:
+	var count := 0
+	for child in node.get_children():
+		if child is Label and str(child.text).begins_with(prefix):
+			count += 1
+		count += _count_labels(child, prefix)
+	return count
+
+
+func _has_label(node: Node, prefix: String) -> bool:
+	for child in node.get_children():
+		if child is Label and str(child.text).begins_with(prefix):
+			return true
+		if _has_label(child, prefix):
+			return true
+	return false
 
 
 func _collect_selectors(node: Node, out: Array) -> void:

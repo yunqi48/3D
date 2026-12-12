@@ -46,15 +46,16 @@ func run(t) -> void:
 	home.call("_on_hotspot", "machine")
 	t.expect_true(bool(GameState.vars.get("home_heard_message", false)), "听完留言")
 
-	# 点击书桌：第一次显示“有可乐”并设置 cola_taken=true，第二次显示“一张桌子”
+	# 点击书桌：content 先显示，再显示命中的状态文本；第一次设置 cola_taken。
 	GameState.vars["cola_taken"] = false
 	var panel_node = home.get_node("DialoguePanel")
 	var speak: RichTextLabel = panel_node.get_node("DialogueBox/Margin/VBox/Line/SpeakText")
 	home.call("_on_hotspot", "desk")
 	t.expect_true(bool(GameState.vars.get("cola_taken", false)), "书桌点击设置 cola_taken")
-	t.expect(speak.text, "一张桌子，上面有你昨天买的可乐", "第一次点击显示有可乐")
+	# 测试里 home 不在场景树中，不等待停顿；最终显示的是状态文本。
+	t.expect(speak.text, "上面有你昨天买的可乐", "第一次点击最终显示状态文本")
 	home.call("_on_hotspot", "desk")
-	t.expect(speak.text, "一张桌子", "第二次点击显示拿走后的文本")
+	t.expect(speak.text, "上面已经没有别的东西了", "第二次点击最终显示状态文本")
 
 	home.free()
 
@@ -82,6 +83,37 @@ func run(t) -> void:
 	var door_index := int(panel3.get("current_index"))
 	t.expect(str(panel3.get("dialogues")[door_index].get("dialogue_name", "")), "Accidental.001", "门转场从入口开始")
 	home3.free()
+
+	# 等待对话期间点击无动作物件后，场景必须仍可操作（否则 Tab 呼不出技能表）。
+	var wait_path := "user://tutorial_wait_unlock_test.json"
+	JsonHelper.save_json_file(wait_path, [
+		{
+			"DialogueName": "WaitProbe.001",
+			"content": "",
+			"links": null,
+			"wait": {
+				"branches": [
+					{"if": [["bool", "tutorial_wait_probe", "==", true]], "links": "WaitProbe.002"},
+				],
+			},
+		},
+		{"DialogueName": "WaitProbe.002", "content": "继续", "links": null},
+	])
+	var wait_home = packed.instantiate()
+	wait_home.set("interaction_path", "res://Text/tutorial_home_interactions.json")
+	wait_home._ready()
+	var wait_panel = wait_home.get("_panel")
+	wait_panel._ready()
+	GameState.vars["tutorial_wait_probe"] = false
+	wait_panel.load_dialogue_file(wait_path)
+	t.expect_true(wait_panel.start_dialogue("WaitProbe.001"), "进入等待节点")
+	t.expect_true(wait_panel.is_waiting(), "等待节点已暂停")
+	t.expect_false(bool(wait_home.get("_locked")), "等待时场景解锁")
+	wait_home.call("_on_hotspot", "desk")
+	t.expect_false(bool(wait_home.get("_locked")), "点击无动作物件后仍解锁，可呼出技能表")
+	wait_home.free()
+	GameState.vars.erase("tutorial_wait_probe")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(wait_path))
 
 	# 状态定义默认值：用独立临时文件验证，不依赖具体场景数据。
 	var temp_path := "user://state_defaults_test.json"

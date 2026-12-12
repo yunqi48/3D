@@ -8,8 +8,11 @@ signal changed(refresh_scene: bool)
 signal open_scene_requested(scene_id: String)
 signal transition_add_requested(from_id: String, to_id: String)
 signal transition_remove_requested(from_id: String, to_id: String)
+## 转场目标被改到另一个场景；SceneEditor 需要重画画布连线。
+signal transition_retargeted(from_id: String, to_id: String)
 
 const CONDITION_EDITOR := preload("res://addons/narrative_editor/Shared/ConditionEditor.gd")
+const STATE_DB := preload("res://addons/narrative_editor/Core/StateDatabase.gd")
 
 var _db
 var scene_id := ""
@@ -125,56 +128,16 @@ func _build_transitions() -> void:
 	if outgoing.is_empty():
 		_add_hint("暂无转场。可从画布右侧引脚拖线，或在下方添加。")
 	for tr in outgoing:
-		var transition: Dictionary = tr
-		var target := str(transition.get("to", ""))
-		var row := HBoxContainer.new()
-		add_child(row)
-
-		var target_label := Label.new()
-		target_label.text = "→ %s" % target
-		target_label.custom_minimum_size = Vector2(96, 0)
-		row.add_child(target_label)
-
-		var label_edit := LineEdit.new()
-		label_edit.text = str(transition.get("label", ""))
-		label_edit.placeholder_text = "转场标签"
-		label_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label_edit.text_submitted.connect(func(t: String) -> void:
-			transition["label"] = t
-			changed.emit(false))
-		label_edit.focus_exited.connect(func() -> void:
-			transition["label"] = label_edit.text
-			changed.emit(false))
-		row.add_child(label_edit)
-
-		var cond_btn := Button.new()
-		cond_btn.text = _condition_summary(transition)
-		cond_btn.tooltip_text = "编辑转场条件"
-		var tr_ref := transition
-		var btn_ref := cond_btn
-		cond_btn.pressed.connect(func() -> void: _open_condition_editor(tr_ref, btn_ref))
-		row.add_child(cond_btn)
-
-		var del := Button.new()
-		del.text = "×"
-		del.tooltip_text = "删除这条转场"
-		del.pressed.connect(func() -> void: transition_remove_requested.emit(scene_id, target))
-		row.add_child(del)
+		if tr is Dictionary:
+			_build_transition_editor(tr)
 
 	var node: Dictionary = _db.graph_node(scene_id)
 	if str(node.get("kind", "scene")) == "end":
 		return
 
-	var others: Array[String] = []
-	for item in _db.scenes:
-		if not (item is Dictionary):
-			continue
-		var id := str(item.get("scene_id", ""))
-		if not id.is_empty() and id != scene_id:
-			others.append(id)
-	if not others.has("__end__"):
-		others.append("__end__")
+	var others: Array[String] = _db.available_targets(scene_id)
 	if others.is_empty():
+		_add_hint("没有可用的转场目标（可能都已存在转场）。")
 		return
 
 	var add_row := HBoxContainer.new()
@@ -190,6 +153,163 @@ func _build_transitions() -> void:
 		if target_opt.item_count > 0:
 			transition_add_requested.emit(scene_id, target_opt.get_item_text(target_opt.selected)))
 	add_row.add_child(add_btn)
+
+
+## 单条转场的完整编辑面板：目标、ID、类型、Godot 场景、入口、过渡文字、条件。
+func _build_transition_editor(transition: Dictionary) -> void:
+	var panel := VBoxContainer.new()
+	panel.add_theme_constant_override("separation", 4)
+	add_child(panel)
+
+	var top := HBoxContainer.new()
+	panel.add_child(top)
+	var arrow := Label.new()
+	arrow.text = "→"
+	top.add_child(arrow)
+
+	var targets: Array[String] = _db.available_targets(str(transition.get("from", "")), transition)
+	var current_target := str(transition.get("to", ""))
+	var target_opt := OptionButton.new()
+	target_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for id in targets:
+		target_opt.add_item(id)
+	var current_idx := targets.find(current_target)
+	if current_idx >= 0:
+		target_opt.select(current_idx)
+	elif not current_target.is_empty():
+		# 兜底：数据里的目标不在可选列表时仍然显示，避免选择框空白。
+		target_opt.add_item(current_target)
+		target_opt.select(target_opt.item_count - 1)
+	top.add_child(target_opt)
+	target_opt.item_selected.connect(func(index: int) -> void:
+		var new_to := target_opt.get_item_text(index)
+		if _db.set_transition_target(transition, new_to):
+			transition_retargeted.emit(scene_id, new_to)
+			changed.emit(false)
+		else:
+			var fallback := targets.find(str(transition.get("to", "")))
+			if fallback >= 0:
+				target_opt.select(fallback))
+
+	var del := Button.new()
+	del.text = "×"
+	del.tooltip_text = "删除这条转场"
+	del.pressed.connect(func() -> void: transition_remove_requested.emit(scene_id, str(transition.get("to", ""))))
+	top.add_child(del)
+
+	_transition_field(panel, "转场 ID", str(transition.get("transition_id", "")), "留空则用 from->to",
+		func(t: String) -> void: transition["transition_id"] = t.strip_edges())
+	_transition_field(panel, "标签", str(transition.get("label", "")), "画布显示用",
+		func(t: String) -> void: transition["label"] = t)
+
+	var type_row := HBoxContainer.new()
+	panel.add_child(type_row)
+	var type_label := Label.new()
+	type_label.text = "目标类型"
+	type_label.custom_minimum_size = Vector2(96, 0)
+	type_row.add_child(type_label)
+	var type_opt := OptionButton.new()
+	type_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var types: Array[String] = ["chapter", "scene", "both"]
+	var type_names := {
+		"chapter": "chapter · 加载剧情",
+		"scene": "scene · 切换 Godot 场景",
+		"both": "both · 先记录入口再切场景",
+	}
+	for t in types:
+		type_opt.add_item(str(type_names.get(t, t)))
+	var current_type := str(transition.get("target_type", "chapter"))
+	var type_index := types.find(current_type)
+	if type_index < 0:
+		type_index = 0
+	type_opt.select(type_index)
+	type_row.add_child(type_opt)
+
+	var path_row := HBoxContainer.new()
+	panel.add_child(path_row)
+	var path_label := Label.new()
+	path_label.text = "目标场景"
+	path_label.custom_minimum_size = Vector2(96, 0)
+	path_row.add_child(path_label)
+	var path_edit := LineEdit.new()
+	path_edit.text = str(transition.get("target_scene_path", ""))
+	path_edit.placeholder_text = "res://.../*.tscn（scene / both 必填）"
+	path_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	path_edit.editable = current_type in ["scene", "both"]
+	path_row.add_child(path_edit)
+	var path_btn := Button.new()
+	path_btn.text = "…"
+	path_btn.tooltip_text = "选择 Godot 场景"
+	path_row.add_child(path_btn)
+
+	var commit_path := func() -> void:
+		transition["target_scene_path"] = path_edit.text.strip_edges()
+		changed.emit(false)
+	path_edit.text_submitted.connect(func(_t: String) -> void: commit_path.call())
+	path_edit.focus_exited.connect(commit_path)
+	type_opt.item_selected.connect(func(index: int) -> void:
+		var new_type := types[index]
+		transition["target_type"] = new_type
+		path_edit.editable = new_type in ["scene", "both"]
+		changed.emit(false))
+	path_btn.pressed.connect(func() -> void:
+		var dialog := FileDialog.new()
+		dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		dialog.access = FileDialog.ACCESS_RESOURCES
+		dialog.filters = PackedStringArray(["*.tscn ; Godot 场景"])
+		var current := path_edit.text.strip_edges()
+		if not current.is_empty() and ResourceLoader.exists(current):
+			dialog.current_path = current
+		dialog.file_selected.connect(func(path: String) -> void:
+			path_edit.text = path
+			transition["target_scene_path"] = path
+			changed.emit(false)
+			dialog.queue_free())
+		dialog.canceled.connect(dialog.queue_free)
+		add_child(dialog)
+		dialog.popup_centered_ratio(0.6))
+
+	_transition_field(panel, "入口对话", str(transition.get("entry_dialogue_id", "")), "留空则用目标场景入口",
+		func(t: String) -> void: transition["entry_dialogue_id"] = t.strip_edges())
+
+	var text_label := Label.new()
+	text_label.text = "过渡文字"
+	panel.add_child(text_label)
+	var text_edit := TextEdit.new()
+	text_edit.text = str(transition.get("transition_text", ""))
+	text_edit.custom_minimum_size = Vector2(0, 56)
+	text_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	text_edit.text_changed.connect(func() -> void:
+		transition["transition_text"] = text_edit.text
+		changed.emit(false))
+	panel.add_child(text_edit)
+
+	var cond_btn := Button.new()
+	cond_btn.text = _condition_summary(transition)
+	cond_btn.tooltip_text = "编辑转场条件"
+	cond_btn.pressed.connect(func() -> void: _open_condition_editor(transition, cond_btn))
+	panel.add_child(cond_btn)
+	panel.add_child(HSeparator.new())
+
+
+func _transition_field(parent: VBoxContainer, label_text: String, value: String, placeholder: String, on_commit: Callable) -> LineEdit:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var label := Label.new()
+	label.text = label_text
+	label.custom_minimum_size = Vector2(96, 0)
+	row.add_child(label)
+	var edit := LineEdit.new()
+	edit.text = value
+	edit.placeholder_text = placeholder
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(edit)
+	var commit := func(t: String) -> void:
+		on_commit.call(t)
+		changed.emit(false)
+	edit.text_submitted.connect(commit)
+	edit.focus_exited.connect(func() -> void: commit.call(edit.text))
+	return edit
 
 
 func _line_field(label_text: String, value: String, on_commit: Callable, editable := true, refresh_scene := false) -> LineEdit:
@@ -234,13 +354,25 @@ func _condition_summary(tr: Dictionary) -> String:
 	return text
 
 
+## 转场条件里的 bool/num/str 变量也从状态表读取：全局 + 当前场景的变量定义。
+func _state_variables_for_scene() -> Array:
+	var scene: Dictionary = _db.scene(scene_id) if _db != null else {}
+	var files = scene.get("files", {})
+	var states_path := ""
+	if files is Dictionary:
+		states_path = str(files.get("states", "")).strip_edges()
+	var state_db = STATE_DB.new()
+	state_db.load_for_scene(scene_id, states_path)
+	return state_db.variable_options()
+
+
 func _open_condition_editor(tr: Dictionary, button: Button) -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "转场条件 · %s → %s" % [scene_id, str(tr.get("to", ""))]
 	dialog.min_size = Vector2i(760, 360)
 	add_child(dialog)
 	var editor = CONDITION_EDITOR.new()
-	editor.setup(tr.get("if", []))
+	editor.setup(tr.get("if", []), [], _state_variables_for_scene())
 	editor.changed.connect(func(conds: Array) -> void:
 		tr["if"] = conds
 		button.text = _condition_summary(tr)

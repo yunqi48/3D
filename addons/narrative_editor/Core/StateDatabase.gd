@@ -8,7 +8,16 @@ extends RefCounted
 
 const GLOBAL_PATH := "res://Text/GlobalStates.json"
 const SCENE_DIR := "res://Text/States"
-const VALID_TYPES := ["flag", "num", "str"]
+const VALID_TYPES := ["bool", "num", "str"]
+
+
+## 旧数据兼容：flag 视为 bool。
+static func normalize_type(type: String) -> String:
+	return "bool" if type == "flag" else type
+
+
+static func is_valid_type(type: String) -> bool:
+	return VALID_TYPES.has(normalize_type(type))
 
 const JSON_SERVICE := preload("res://addons/narrative_editor/Core/JsonService.gd")
 
@@ -119,7 +128,7 @@ func variable_options() -> Array:
 			continue
 		out.append({
 			"name": var_name,
-			"type": str(item.get("type", "flag")),
+			"type": normalize_type(str(item.get("type", "bool"))),
 			"default": item.get("default", false),
 			"description": str(item.get("description", "")),
 			"scope": str(entry.get("scope", "scene")),
@@ -131,7 +140,7 @@ func type_of(name: String) -> String:
 	var found: Dictionary = find_any(name)
 	if found.is_empty():
 		return ""
-	return str(found.get("variable", {}).get("type", ""))
+	return normalize_type(str(found.get("variable", {}).get("type", "")))
 
 
 func scope_of(name: String) -> String:
@@ -151,11 +160,12 @@ func display_name(name: String) -> String:
 
 func add_variable(scope: String, name: String, type: String, default_value, description := "") -> Dictionary:
 	var key := name.strip_edges()
-	if key.is_empty() or not VALID_TYPES.has(type) or has_variable(key, scope):
+	var normalized := normalize_type(type)
+	if key.is_empty() or not VALID_TYPES.has(normalized) or has_variable(key, scope):
 		return {}
 	var item := {
 		"name": key,
-		"type": type,
+		"type": normalized,
 		"default": default_value,
 		"description": description,
 	}
@@ -204,8 +214,8 @@ func next_variable_name(scope: String) -> String:
 
 
 func default_value_for(type: String):
-	match type:
-		"flag":
+	match normalize_type(type):
+		"bool":
 			return false
 		"num":
 			return 0
@@ -236,9 +246,9 @@ func import_missing_from_sources(dialogue_path: String, interaction_path: String
 			continue
 		var types: Array = scanned[key].get("types", {}).keys()
 		types.sort()
-		var type := str(types[0]) if not types.is_empty() else "flag"
+		var type := normalize_type(str(types[0])) if not types.is_empty() else "bool"
 		if not VALID_TYPES.has(type):
-			type = "flag"
+			type = "bool"
 		var item := add_variable("scene", key, type, default_value_for(type), "从现有数据导入")
 		if not item.is_empty():
 			added += 1
@@ -311,7 +321,7 @@ func _walk_interactions(value, path: String, out: Dictionary) -> void:
 			_scan_conditions(item.get("if", []), path + ".if", out)
 		var kind := str(item.get("kind", ""))
 		var var_name := str(item.get("name", ""))
-		if VALID_TYPES.has(kind) and not var_name.is_empty() and (item.has("op") or str(item.get("type", "")) == "set_flag"):
+		if is_valid_type(kind) and not var_name.is_empty() and (item.has("op") or str(item.get("type", "")) == "set_flag"):
 			_add_use(out, var_name, kind, "write", path + ".set")
 		for key in item.keys():
 			_walk_interactions(item[key], path + "." + str(key), out)
@@ -327,8 +337,8 @@ func _scan_conditions(conds, label: String, out: Dictionary) -> void:
 		if not (cond is Array) or cond.size() < 2:
 			continue
 		var kind := str(cond[0])
-		if VALID_TYPES.has(kind):
-			_add_use(out, str(cond[1]), kind, "read", label)
+		if is_valid_type(kind):
+			_add_use(out, str(cond[1]), normalize_type(kind), "read", label)
 
 
 func _scan_effects(effects, label: String, out: Dictionary) -> void:
@@ -338,8 +348,8 @@ func _scan_effects(effects, label: String, out: Dictionary) -> void:
 		if not (effect is Array) or effect.size() < 2:
 			continue
 		var kind := str(effect[0])
-		if VALID_TYPES.has(kind):
-			_add_use(out, str(effect[1]), kind, "write", label)
+		if is_valid_type(kind):
+			_add_use(out, str(effect[1]), normalize_type(kind), "write", label)
 
 
 func _add_use(out: Dictionary, name: String, type: String, kind: String, label: String) -> void:

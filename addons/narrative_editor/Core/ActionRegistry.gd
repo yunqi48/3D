@@ -2,10 +2,11 @@ class_name NarrativeActionRegistry
 extends RefCounted
 
 ## 第一版动作元数据。数据结构仍沿用现有 set_flag 格式：
-## {"type":"set_flag","kind":"flag|num|str","name":"变量","op":"set|add|toggle","value":...}
-## 后续新增动作类型时，在这里登记参数和校验规则。
+## {"type":"set_flag","kind":"bool|num|str","name":"变量","op":"set|add|toggle","value":...}
+## 旧数据里的 "flag" 仍按 bool 处理。后续新增动作类型时，在这里登记参数和校验规则。
 
 const KIND_OPS := {
+	"bool": ["set", "toggle"],
 	"flag": ["set", "toggle"],
 	"num": ["set", "add"],
 	"str": ["set"],
@@ -19,9 +20,13 @@ static func ops_for(kind: String) -> Array:
 	return KIND_OPS.get(kind, ["set"])
 
 
+static func normalize_kind(kind: String) -> String:
+	return "bool" if kind == "flag" else kind
+
+
 static func default_value(kind: String):
-	match kind:
-		"flag":
+	match normalize_kind(kind):
+		"bool":
 			return false
 		"num":
 			return 0
@@ -30,9 +35,9 @@ static func default_value(kind: String):
 
 
 static func normalize_set_flag(action: Dictionary) -> Dictionary:
-	var kind := str(action.get("kind", "flag"))
+	var kind := normalize_kind(str(action.get("kind", "bool")))
 	if not KIND_OPS.has(kind):
-		kind = "flag"
+		kind = "bool"
 	var ops := ops_for(kind)
 	var op := str(action.get("op", "set"))
 	if not ops.has(op):
@@ -59,7 +64,7 @@ static func validate(action) -> Array:
 		return issues
 	if type != SET_FLAG:
 		return issues
-	var kind := str(action.get("kind", "flag"))
+	var kind := normalize_kind(str(action.get("kind", "bool")))
 	if not KIND_OPS.has(kind):
 		issues.append(_issue("error", "bad_action_kind", "未知变量类型: " + kind))
 	elif not ops_for(kind).has(str(action.get("op", "set"))):

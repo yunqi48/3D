@@ -3,7 +3,11 @@ extends RefCounted
 
 ## 状态定义校验：变量名、类型、默认值、跨作用域冲突、引用类型冲突、未定义变量。
 
-const VALID_TYPES := ["flag", "num", "str"]
+const VALID_TYPES := ["bool", "num", "str"]
+
+
+static func normalize_type(type: String) -> String:
+	return "bool" if type == "flag" else type
 
 
 static func validate(db, refs: Dictionary) -> Array:
@@ -18,7 +22,7 @@ static func validate(db, refs: Dictionary) -> Array:
 			if not (item is Dictionary):
 				continue
 			var name := str(item.get("name", "")).strip_edges()
-			var type := str(item.get("type", ""))
+			var type := normalize_type(str(item.get("type", "")))
 			if name.is_empty():
 				_add(issues, "error", "empty_variable_name", scope, name, "变量名为空")
 				continue
@@ -41,7 +45,11 @@ static func validate(db, refs: Dictionary) -> Array:
 	for name in refs.keys():
 		var key := str(name)
 		var entry: Dictionary = refs[name]
-		var used_types: Array = entry.get("types", {}).keys()
+		var used_types: Array = []
+		for used in entry.get("types", {}).keys():
+			var normalized := normalize_type(str(used))
+			if not used_types.has(normalized):
+				used_types.append(normalized)
 		if not seen_any.has(key):
 			_add(issues, "warning", "undefined_variable", "", key,
 				"引用了未定义的变量: " + key)
@@ -49,7 +57,7 @@ static func validate(db, refs: Dictionary) -> Array:
 		var defined = db.find_any(key)
 		if defined.is_empty():
 			continue
-		var defined_type := str(defined.get("variable", {}).get("type", ""))
+		var defined_type := normalize_type(str(defined.get("variable", {}).get("type", "")))
 		if used_types.size() > 1:
 			_add(issues, "warning", "variable_multi_type", str(defined.get("scope", "")), key,
 				"%s 在不同位置使用了多种类型: %s" % [key, ", ".join(_string_list(used_types))])
@@ -61,8 +69,8 @@ static func validate(db, refs: Dictionary) -> Array:
 
 
 static func _default_ok(type: String, value) -> bool:
-	match type:
-		"flag":
+	match normalize_type(type):
+		"bool":
 			return typeof(value) == TYPE_BOOL
 		"num":
 			return typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT

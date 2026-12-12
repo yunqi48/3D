@@ -1,7 +1,8 @@
 extends Node
 
 ## 全局剧情状态（autoload 单例，project.godot 里注册）
-## 扁平 name->value 存储；kind（flag/num/str）由条件/效果里的访问点携带，无需嵌套。
+## 扁平 name->value 存储；kind（bool/num/str）由条件/效果里的访问点携带，无需嵌套。
+## 旧数据里的 "flag" 仍按 bool 处理。
 ## 存档：user://save_data.json（JsonHelper 读写，复用现有工具）
 
 const SAVE_PATH := "user://save_data.json"
@@ -17,6 +18,10 @@ signal check_resolved(result: Dictionary)
 
 ## 任一剧情变量发生变化时发出，供场景表现刷新。
 signal state_changed(var_name: String, old_value, new_value)
+
+## 角色卡技能/属性等非 GameState.vars 的数据发生变化时发出。
+## 目前 CharacterSheet 是只读的；未来加入 SAN/技能成长后由修改点调用 notify_sheet_changed()。
+signal sheet_changed
 
 ## 由 CharacterDB 注入；测试可替换成固定角色卡。
 var sheet_provider: Callable
@@ -73,16 +78,19 @@ func _state_file_safe(id: String) -> String:
 # ===== 条件求值 =====
 
 # 多条条件全部 AND；空数组 / 无 if = true（旧选项永远显示）
-func evaluate_conditions(conds: Array) -> bool:
+# context 可选：{"unlocked": {"spot": true, ...}}，用于支持 unlocked 条件。
+func evaluate_conditions(conds: Array, context: Dictionary = {}) -> bool:
 	for cond in conds:
-		if not evaluate_condition(cond):
+		if not evaluate_condition(cond, context):
 			return false
 	return true
 
 
 # 单条条件 [kind, name, op, value]。
-# flag/num/str 读 GameState.vars；skill/stat 读当前角色卡（变量缺失 -> false）。
-func evaluate_condition(cond) -> bool:
+# bool/num/str 读 GameState.vars；skill/stat 读当前角色卡（变量缺失 -> false）。
+# unlocked 读 context["unlocked"]；默认空 context 时行为与旧版一致。
+# 旧数据里的 "flag" 仍按 bool 处理。
+func evaluate_condition(cond, context: Dictionary = {}) -> bool:
 	if not (cond is Array) or cond.size() < 4:
 		return false
 	var kind := str(cond[0])
@@ -90,7 +98,7 @@ func evaluate_condition(cond) -> bool:
 	var op := str(cond[2])
 	var expected = cond[3]
 	match kind:
-		"flag":
+		"bool", "flag":
 			if not vars.has(var_name):
 				return false
 			return _compare_flag(bool(vars[var_name]), bool(expected), op)
@@ -102,6 +110,9 @@ func evaluate_condition(cond) -> bool:
 			if not vars.has(var_name):
 				return false
 			return _compare_str(str(vars[var_name]), str(expected), op)
+		"unlocked":
+			var unlocked: Dictionary = context.get("unlocked", {})
+			return _compare_flag(bool(unlocked.get(var_name, false)), bool(expected), op)
 		"skill":
 			var s = _active_sheet()
 			if s == null:
@@ -113,6 +124,11 @@ func evaluate_condition(cond) -> bool:
 				return false
 			return _compare_num(float(_stat_value(s, var_name)), float(expected), op)
 	return false
+
+
+## 角色卡/派生数据变化时由修改方显式调用，通知探索/UI 重新评估。
+func notify_sheet_changed() -> void:
+	sheet_changed.emit()
 
 
 func _active_sheet():
@@ -172,7 +188,7 @@ func apply_effects(effects: Array) -> void:
 		var op := str(e[2]) if e.size() > 2 else "set"
 		var value = e[3] if e.size() > 3 else null
 		match kind:
-			"flag":
+			"bool", "flag":
 				if op == "set":
 					_set_var(var_name, bool(value))
 				elif op == "toggle":

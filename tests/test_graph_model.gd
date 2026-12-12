@@ -101,3 +101,36 @@ func run(t) -> void:
 	t.expect(gch.check_target_of_choice(0, 0, "success"), "D.2", "选项检定成功目标")
 	t.expect(gch.edges_of(0).size(), 2, "选项检定两个出口")
 	t.expect(gch.target_for_row(0, {"choice_index": 0, "outcome": "success"}), "D.2", "选项行取目标")
+
+	# 等待分支：作为可连线的输出口读写，并参与 edges_of / 布局 / 校验
+	var gw := DialogueGraph.from_array([
+		{"DialogueName": "W.1", "content": "", "wait": {"branches": [
+			{"if": [["flag", "drawer_opened", "==", true]], "links": "W.2"},
+			{"if": [["flag", "coat_opened", "==", true]], "links": ""},
+		]}},
+		{"DialogueName": "W.2", "content": "抽屉"},
+		{"DialogueName": "W.3", "content": "默认"},
+	])
+	t.expect(gw.wait_branches_of(0).size(), 2, "读取等待分支")
+	t.expect(gw.wait_branch_links(0, 0), "W.2", "分支目标")
+	t.expect(gw.wait_branch_links(0, 1), "", "分支留空且节点没有 links")
+	t.expect(gw.target_for_row(0, {"branch_index": 1}), "", "按分支行取目标")
+	t.expect(gw.edges_of(0).size(), 1, "只有已连接的分支产生边")
+	t.expect(gw.edges_of(0)[0].branch_index, 0, "等待边带分支索引")
+	gw.set_wait_branch_links(0, 1, "W.3")
+	t.expect(gw.nodes[0]["wait"]["branches"][1]["links"], "W.3", "写回分支目标")
+	t.expect(gw.edges_of(0).size(), 2, "写入后两条边")
+	gw.set_wait_branch_links(0, 0, "")
+	t.expect(gw.nodes[0]["wait"]["branches"][0]["links"], null, "清空分支目标")
+
+	# 旧 wait.if 读取为一个分支；写入时迁移为 branches
+	var glegacy := DialogueGraph.from_array([
+		{"DialogueName": "L.1", "content": "", "links": "L.2",
+			"wait": {"if": [["flag", "x", "==", true]]}},
+		{"DialogueName": "L.2", "content": "x"},
+	])
+	t.expect(glegacy.wait_branches_of(0).size(), 1, "旧 wait.if 视作一个分支")
+	t.expect(glegacy.wait_branch_links(0, 0), "L.2", "旧分支回退节点 links")
+	glegacy.set_wait_branch_links(0, 0, "L.2")
+	t.expect_true(glegacy.nodes[0]["wait"].get("branches") is Array, "写入时迁移为 branches")
+	t.expect_false(glegacy.nodes[0]["wait"].has("if"), "迁移后移除旧 if")

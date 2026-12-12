@@ -174,6 +174,7 @@ func _test_real_interaction_references(t) -> void:
 	var issues: Array = INTERACTION_VALIDATOR.validate(data)
 	t.expect_false(_has_code(issues, "action_no_transition"), "真实动作都有 transition_id")
 	t.expect_false(_has_code(issues, "transition_node_no_id"), "真实图节点都有 transition_id")
+	t.expect_false(_has_code(issues, "action_no_variable"), "真实状态修改动作都有变量名")
 
 
 ## SceneDirector 仍能读取包含新字段的真实 Scenes.json。

@@ -46,6 +46,8 @@ func reload(path := "") -> bool:
 				var id := fallback_id(item)
 				if not id.is_empty():
 					transitions[id] = item
+	Debug.narrative("transition", "reload %s scenes=%d transitions=%d" % [
+		target, scenes.size(), transitions.size()])
 	return true
 
 
@@ -79,10 +81,14 @@ func request(id: String, panel = null) -> Dictionary:
 		return _fail(id, "unknown_transition")
 	var conds = tr.get("if", [])
 	if conds is Array and not GameState.evaluate_conditions(conds):
+		Debug.narrative("transition", "condition_failed %s if=%s vars=%s" % [
+			id, JSON.stringify(conds), JSON.stringify(GameState.vars)])
 		return _fail(id, "condition_failed")
 	var target_type := str(tr.get("target_type", "chapter"))
 	if not ["chapter", "scene", "both"].has(target_type):
 		return _fail(id, "unsupported_target_type")
+	Debug.narrative("transition", "request %s %s -> %s type=%s" % [
+		id, str(tr.get("from", "")), str(tr.get("to", "")), target_type])
 
 	var to_id := str(tr.get("to", "")).strip_edges()
 	var scene: Dictionary = scenes.get(to_id, {}) if not to_id.is_empty() else {}
@@ -112,15 +118,35 @@ func request(id: String, panel = null) -> Dictionary:
 		if target_panel == null or not target_panel.has_method("load_dialogue_file") or not target_panel.has_method("start_dialogue"):
 			return _fail(id, "no_dialogue_panel")
 
+		# 先校验目标入口，失败时不破坏当前对话（不替换面板里的 dialogues）。
+		if target_panel.has_method("has_dialogue_entry"):
+			var raw = JsonHelper.read_json_file(dialogue_path)
+			if not (raw is Array):
+				return _fail(id, "load_failed")
+			var found := false
+			for item in raw:
+				if item is Dictionary and str(item.get("DialogueName", "")) == entry:
+					found = true
+					break
+			if not found:
+				return _fail(id, "target_dialogue_missing")
+
+		var loaded := bool(target_panel.load_dialogue_file(dialogue_path))
+		if not loaded:
+			return _fail(id, "load_failed")
+
 		_transitioning = true
 		transition_started.emit(id)
 		GameState.apply_state_defaults(to_id, states_path)
-		var loaded := bool(target_panel.load_dialogue_file(dialogue_path))
-		var started := loaded and bool(target_panel.start_dialogue(entry))
+		# 必须在启动新对话之前终止旧会话，旧 Runner 才能在转场时被取消。
+		if target_panel.has_method("terminate_dialogue"):
+			target_panel.terminate_dialogue("transition")
+		var started := bool(target_panel.start_dialogue(entry))
 		_transitioning = false
 		if not started:
 			return _fail(id, "load_failed")
 		transition_finished.emit(id)
+		Debug.narrative("transition", "ok %s chapter -> %s entry=%s" % [id, to_id, entry])
 		return {"ok": true, "transition_id": id, "scene_id": to_id}
 
 	# scene / both：写入跨场景 pending 后切换 Godot 场景。
@@ -131,6 +157,10 @@ func request(id: String, panel = null) -> Dictionary:
 	transition_started.emit(id)
 	if not to_id.is_empty():
 		GameState.apply_state_defaults(to_id, states_path)
+	# 场景切换前终止旧会话，避免旧场景 Runner 在新场景继续运行。
+	var old_panel = panel if panel != null else _active_panel()
+	if old_panel != null and old_panel.has_method("terminate_dialogue"):
+		old_panel.terminate_dialogue("transition")
 	var changed := _change_scene(target_scene_path)
 	_transitioning = false
 	if not changed:
@@ -138,6 +168,7 @@ func request(id: String, panel = null) -> Dictionary:
 			NarrativeSceneDirector.consume_pending()
 		return _fail(id, "scene_change_failed")
 	transition_finished.emit(id)
+	Debug.narrative("transition", "ok %s %s -> scene %s" % [id, target_type, target_scene_path])
 	return {"ok": true, "transition_id": id, "scene_id": to_id, "changed_scene": true}
 
 
@@ -158,5 +189,6 @@ func _active_panel():
 
 
 func _fail(id: String, reason: String) -> Dictionary:
+	Debug.narrative("transition", "fail %s: %s" % [id, reason])
 	transition_failed.emit(id, reason)
 	return {"ok": false, "transition_id": id, "error": reason}
