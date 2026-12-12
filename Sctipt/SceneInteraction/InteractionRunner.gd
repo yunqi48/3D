@@ -19,9 +19,13 @@ signal unlock_hotspot(hotspot_id: String)
 signal change_transition(transition_id: String)
 signal leave_scene
 signal finished
+## 运行终止（自然结束 / 取消 / 转场 / 启动失败）时发出，带本次 run_id 与原因。
+signal terminated(run_id: int, reason: String)
 
 var data: Dictionary = {}
 var context: Dictionary = {}
+var run_id := 0
+var end_reason := ""
 
 var _graph
 var _hotspot_id := ""
@@ -43,6 +47,34 @@ func setup(interaction_data: Dictionary, ctx: Dictionary) -> void:
 	context = ctx
 	context["state_tables"] = data.get("state_tables", {})
 	context["functions"] = data.get("functions", {})
+
+
+## 运行一张技能图。context 需要 target_id / skill / vars / sheet / unlocked。
+func run_skill_graph(graph_data: Dictionary, ctx: Dictionary) -> bool:
+	if _running:
+		return false
+	_graph = GraphScript.from_dict(graph_data)
+	# 不能深拷贝：context.vars 必须继续指向 GameState.vars，context.sheet 也要保留引用。
+	context = ctx
+	_hotspot_id = str(context.get("target_id", "skill"))
+	_running = true
+	run_id += 1
+	_run_token += 1
+	_call_depth = 0
+	_object_mode = false
+	_object_actions = []
+	_object_index = 0
+	_object_pending_action = {}
+	_waiting_node = ""
+	_waiting_pin = ""
+	_frame_args = []
+	end_reason = ""
+	var event_node: Dictionary = _find_type("hotspot_event")
+	if event_node.is_empty():
+		_finish("start_failed")
+		return false
+	_exec(str(event_node.get("id", "")))
+	return true
 
 
 func run(hotspot_id: String) -> bool:
@@ -186,9 +218,9 @@ func resume_dialogue() -> void:
 
 ## 外部取消：对话被结局/转场/新对话中断时，由桥接层调用。
 ## 与自然结束共用 _finish()，保证图模式和物件模式的生命周期一致。
-func cancel() -> void:
-	Debug.narrative("interaction", "cancel %s" % _hotspot_id)
-	_finish()
+func cancel(reason := "cancelled") -> void:
+	Debug.narrative("interaction", "cancel %s reason=%s" % [_hotspot_id, reason])
+	_finish(reason)
 
 
 func resume_check(success: bool) -> void:
@@ -264,10 +296,10 @@ func _exec(node_id: String) -> void:
 			skill_check.emit(str(_node_field(node, "skill", "")), str(_node_field(node, "difficulty", "regular")))
 		"change_transition":
 			change_transition.emit(str(_node_field(node, "transition_id", "")))
-			_finish()
+			_finish("transition")
 		"leave_scene":
 			leave_scene.emit()
-			_finish()
+			_finish("transition")
 		"end":
 			_finish()
 		_:
@@ -284,8 +316,8 @@ func _advance(node_id: String, pin: String) -> void:
 	_exec(next)
 
 
-func _finish() -> void:
-	# 幂等：自然结束、取消、切图失败可能重复调用，不能重复发 finished。
+func _finish(reason := "completed") -> void:
+	# 幂等：自然结束、取消、切图失败可能重复调用，不能重复发 finished/terminated。
 	if not _running and _waiting_node.is_empty() and not _object_mode and _object_actions.is_empty():
 		return
 	_running = false
@@ -296,7 +328,10 @@ func _finish() -> void:
 	_object_actions = []
 	_object_index = 0
 	_object_pending_action = {}
-	Debug.narrative("interaction", "finish %s" % _hotspot_id)
+	end_reason = reason
+	var rid := run_id
+	Debug.narrative("interaction", "finish %s reason=%s" % [_hotspot_id, reason])
+	terminated.emit(rid, reason)
 	finished.emit()
 
 
