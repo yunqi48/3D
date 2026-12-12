@@ -165,13 +165,49 @@ var _ui_open: bool = false
 ## UI 主开关变化时发出（true=打开/解锁）。以后要随 UI 暂停游戏、收走玩家输入等，连这个信号即可。
 signal ui_toggled(open: bool)
 
+## 打开 UI 前的许可回调；返回 false 时 Tab 不改变 UI 状态。
+var ui_open_gate: Callable = Callable()
+## 拖拽等临时保持指针可见的来源。
+var _cursor_holds: Dictionary = {}
+
+
+func set_ui_open(open: bool) -> void:
+	if _ui_open == open:
+		return
+	_ui_open = open
+	ui_toggled.emit(open)
+	_update_cursor()
+
+
+func hold_cursor(source: String) -> void:
+	_cursor_holds[source] = true
+	_update_cursor()
+
+
+func release_cursor(source: String) -> void:
+	_cursor_holds.erase(source)
+	_update_cursor()
+
+
+func cursor_should_unlock() -> bool:
+	return _ui_open or not _cursor_holds.is_empty()
+
+
+## 仅测试用：模拟一次 Tab 点按。
+func toggle_ui_for_test() -> void:
+	if not _ui_open and ui_open_gate.is_valid() and not bool(ui_open_gate.call()):
+		return
+	_ui_open = not _ui_open
+	ui_toggled.emit(_ui_open)
+	_update_cursor()
+
 ## 键鼠输入下的指针策略（TAB 优先级高于 ALT）：
 ##   - 点按 show_cursor_switch（默认 TAB）→ 翻转 _ui_open：打开持续解锁 / 关闭恢复锁定（在 _input 事件里翻转）
 ##   - 按住 show_cursor_press（默认 ALT）→ 仅当 UI 未打开（主状态锁定）时临时解锁，松开即恢复锁定
 ## 解锁 = 指针可见（MOUSE_MODE_VISIBLE）；锁定 = 隐藏并捕获（MOUSE_MODE_CAPTURED）。
 func _update_cursor() -> void:
-	var unlock := _ui_open
-	if not _ui_open and Input.is_action_pressed(SHOW_CURSOR_PRESS):
+	var unlock := cursor_should_unlock()
+	if not unlock and Input.is_action_pressed(SHOW_CURSOR_PRESS):
 		unlock = true  # ALT 永远只做「UI 关闭时」的临时解锁，无法覆盖 TAB 的主状态
 	_apply_cursor_mode(unlock)
 
@@ -179,8 +215,11 @@ func _update_cursor() -> void:
 ## ALT+TAB 同按时 TAB 照常翻转主状态（ALT 不会干扰）。
 func _handle_cursor_toggle(event: InputEvent) -> void:
 	if event.is_action_pressed(SHOW_CURSOR_SWITCH):  # allow_echo 默认 false → 只认物理按下
+		if not _ui_open and ui_open_gate.is_valid() and not bool(ui_open_gate.call()):
+			return
 		_ui_open = not _ui_open
 		ui_toggled.emit(_ui_open)
+		_update_cursor()
 		print("[InputManager] UI 指针解锁：%s" % _ui_open)
 
 ## 只在模式真的变化时才调用 set_mouse_mode，避免每帧重复设置

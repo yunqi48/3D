@@ -6,6 +6,7 @@ extends Node
 ## 只切换对话文件与入口，不切换 Godot 场景，避免销毁现有对话 UI。
 
 signal scene_entered(scene_id: String)
+signal scene_change_started(path: String)
 signal flow_finished
 
 const START_ID := "__start__"
@@ -100,6 +101,7 @@ func _enter_scene(panel, scene_id: String) -> bool:
 		current_scene_id = scene_id
 		Debug.narrative("scene", "switch godot scene %s (pending entry=%s)" % [godot_scene_path, entry])
 		scene_entered.emit(scene_id)
+		scene_change_started.emit(godot_scene_path)
 		if is_inside_tree():
 			get_tree().change_scene_to_file(godot_scene_path)
 		return true

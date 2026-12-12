@@ -62,6 +62,10 @@ static func fallback_id(t: Dictionary) -> String:
 	return "%s->%s" % [from_id, to_id]
 
 
+func is_transitioning() -> bool:
+	return _transitioning
+
+
 func transition_exists(id: String) -> bool:
 	return transitions.has(id)
 
