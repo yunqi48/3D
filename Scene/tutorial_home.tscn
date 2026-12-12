@@ -2,9 +2,7 @@
 
 [ext_resource type="Script" path="res://Dode/tutorial_home.gd" id="1_c4x18"]
 [ext_resource type="Script" path="res://Dode/tutorial_hotspot.gd" id="2_fngih"]
-[ext_resource type="Script" path="res://Dode/tutorial_skill_button.gd" id="3_1wkls"]
 [ext_resource type="PackedScene" path="res://Scene/mainpanle.tscn" id="4_1xjrx"]
-[ext_resource type="Script" path="res://Dode/CheckPopup.gd" id="5_0wnat"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_s1axy"]
 bg_color = Color(0, 0, 0, 0.35)
@@ -354,18 +352,6 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_e04xc"]
-bg_color = Color(0.05, 0.05, 0.07, 0.82)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 0.16)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
 [node name="TutorialHome" type="Control" unique_id=245337678]
 layout_mode = 3
 anchors_preset = 0
@@ -632,56 +618,6 @@ autowrap_mode = 3
 wait_time = 3.5
 one_shot = true
 
-[node name="SkillPanel" type="PanelContainer" parent="." unique_id=876541543]
-visible = false
-layout_mode = 0
-anchor_left = 0.015
-anchor_top = 0.18
-anchor_right = 0.235
-anchor_bottom = 0.55
-theme_override_styles/panel = SubResource("StyleBoxFlat_e04xc")
-
-[node name="Margin" type="MarginContainer" parent="SkillPanel" unique_id=923022021]
-layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 12
-
-[node name="VBox" type="VBoxContainer" parent="SkillPanel/Margin" unique_id=1483816429]
-layout_mode = 2
-
-[node name="SkillTitle" type="Label" parent="SkillPanel/Margin/VBox" unique_id=1725813071]
-layout_mode = 2
-theme_override_font_sizes/font_size = 22
-theme_override_colors/font_color = Color(1, 0.72156864, 0.3019608, 1)
-text = "主动检定"
-
-[node name="SkillHint" type="Label" parent="SkillPanel/Margin/VBox" unique_id=2011122430]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-theme_override_colors/font_color = Color(0.6039216, 0.5803922, 0.5411765, 1)
-text = "点击技能，对房间使用"
-
-[node name="SkillSpot" type="Button" parent="SkillPanel/Margin/VBox" unique_id=1598238057]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "侦查"
-script = ExtResource("3_1wkls")
-
-[node name="SkillListen" type="Button" parent="SkillPanel/Margin/VBox" unique_id=1025637562]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "聆听"
-script = ExtResource("3_1wkls")
-skill_id = "聆听"
-
-[node name="SkillCloseHint" type="Label" parent="SkillPanel/Margin/VBox" unique_id=275108817]
-layout_mode = 2
-theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.6039216, 0.5803922, 0.5411765, 1)
-text = "Tab 关闭"
-
 [node name="DialoguePanel" type="Control" parent="." unique_id=1700195604 instance=ExtResource("4_1xjrx")]
 visible = false
 layout_mode = 1
@@ -712,8 +648,3 @@ theme_override_colors/font_color = Color(0.9098039, 0.9019608, 0.8901961, 1)
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
-
-[node name="ResultPopup" type="Control" parent="." unique_id=1580209107]
-visible = false
-anchors_preset = 0
-script = ExtResource("5_0wnat")

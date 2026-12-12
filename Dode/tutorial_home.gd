@@ -1,23 +1,16 @@
 extends Control
 
 ## 2D 静态房间教程。热点行为由 Text/tutorial_home_interactions.json 的交互图驱动；
-## 这里只负责：UI、主动检定面板、显示文本、播放对话、场景过渡。
+## 这里只负责：UI、技能场景适配、显示文本、播放对话、场景过渡。
 
-const DICE := preload("res://Sctipt/CoC/CoCDice.gd")
-const RULES := preload("res://Sctipt/CoC/CoCRules.gd")
 const RunnerScript = preload("res://Sctipt/SceneInteraction/InteractionRunner.gd")
 const HOTSPOT_SCRIPT := preload("res://Dode/tutorial_hotspot.gd")
-const SKILL_SCRIPT := preload("res://Dode/tutorial_skill_button.gd")
 const DIRECTOR := preload("res://Sctipt/SceneDirector.gd")
 const EXPLORATION_SESSION := preload("res://Sctipt/RoomExploration/RoomExplorationSession.gd")
 const SCENE_ID := "accidental_home"
-## 主动检定成功文本的停留时间，确保玩家能读到“找到可乐”等结果再续接对话。
-const SKILL_TEXT_HOLD := 1.2
 
 ## 房间触发/可见性变化，供探索 session 重新评估出口。
 signal exploration_state_changed
-
-const BASE_SKILLS := {"侦查": 25, "聆听": 20}
 
 @export_file("*.json") var interaction_path := "res://Text/tutorial_home_interactions.json"
 
@@ -31,25 +24,17 @@ var _desc_text: RichTextLabel
 var _tip_panel: PanelContainer
 var _tip_label: Label
 var _tip_timer: Timer
-var _skill_panel: PanelContainer
-var _result_popup
 var _fade: ColorRect
 var _transition: Label
 var _panel
 var _hotspots: Dictionary = {}
-var _skill_buttons: Dictionary = {}
 var _tip_queue: Array[String] = []
 
 var _interaction_signature := ""
 var _locked := false
 var _transitioning := false
 var _graph_running := false
-var _spot_unlocked := false
-var _listen_unlocked := false
 var _seen: Dictionary = {}
-## 主动检定成功后要执行的热点动作：hotspot_id -> actions。
-## 如果玩家还没点击过该热点，先缓存，等首次点击、显示描述后再执行。
-var _pending_skill_actions: Dictionary = {}
 ## 房间探索会话（事件驱动，无“结束探索”UI）。
 var _exploration_session = null
 ## 探索代次：开始/结束时递增，用于丢弃过期的 await 回调。
@@ -60,10 +45,6 @@ var _lock_sources: Dictionary = {}
 var _unlocked_hotspots: Dictionary = {}
 var _active_hotspot := ""
 var _active_label := ""
-var _pending_skill := ""
-var _pending_success := false
-var _pending_graph_check := false
-var _pending_check_runner = null
 var _last_found_keys := false
 var _last_heard_message := false
 ## 当前对话会话 ID；所有对话回调按它过滤旧会话。
@@ -85,7 +66,7 @@ func _ready() -> void:
 	if not _bind_nodes():
 		return
 	_connect_hotspots()
-	_connect_skill_buttons()
+	SkillManager.register_scene_adapter(self)
 	if _panel.has_signal("dialogue_finished_session"):
 		_panel.dialogue_finished_session.connect(_on_dialogue_finished_session)
 	else:
@@ -99,7 +80,6 @@ func _ready() -> void:
 	_panel.dialogue_resumed.connect(_on_dialogue_resumed)
 	if _panel.has_signal("exploration_requested"):
 		_panel.exploration_requested.connect(_on_exploration_requested)
-	_result_popup.dismissed.connect(_on_result_dismissed)
 	_tip_timer.timeout.connect(_on_tip_timeout)
 	# 用 Text/States 里的默认值补齐剧情变量，否则 “flag == false” 这类条件永远不成立。
 	GameState.apply_state_defaults(SCENE_ID)
@@ -115,14 +95,6 @@ func _ready() -> void:
 		_play_dialogue(str(pending["entry"]), Callable())
 
 
-func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("show_cursor_switch"):
-		if _locked or _transitioning:
-			return
-		_skill_panel.visible = not _skill_panel.visible
-		get_viewport().set_input_as_handled()
-
-
 func _bind_nodes() -> bool:
 	_room = get_node_or_null("Room")
 	_objective = get_node_or_null("Room/Objective")
@@ -132,19 +104,17 @@ func _bind_nodes() -> bool:
 	_tip_panel = get_node_or_null("TipPanel")
 	_tip_label = get_node_or_null("TipPanel/Margin/TipLabel")
 	_tip_timer = get_node_or_null("TipTimer")
-	_skill_panel = get_node_or_null("SkillPanel")
 	_fade = get_node_or_null("Fade")
 	_transition = get_node_or_null("Transition")
 	_panel = get_node_or_null("DialoguePanel")
-	_result_popup = get_node_or_null("ResultPopup")
 	var missing: Array[String] = []
 	for pair in [
 		[_room, "Room"], [_objective, "Room/Objective"],
 		[_desc_panel, "DescPanel"], [_desc_title, "DescPanel/.../DescTitle"],
 		[_desc_text, "DescPanel/.../DescText"], [_tip_panel, "TipPanel"],
 		[_tip_label, "TipPanel/.../TipLabel"], [_tip_timer, "TipTimer"],
-		[_skill_panel, "SkillPanel"], [_fade, "Fade"], [_transition, "Transition"],
-		[_panel, "DialoguePanel"], [_result_popup, "ResultPopup"],
+		[_fade, "Fade"], [_transition, "Transition"],
+		[_panel, "DialoguePanel"],
 	]:
 		if pair[0] == null:
 			missing.append(str(pair[1]))
@@ -163,16 +133,6 @@ func _connect_hotspots() -> void:
 			id = str(child.name)
 		_hotspots[id] = child
 		child.pressed.connect(_on_hotspot.bind(id))
-
-
-func _connect_skill_buttons() -> void:
-	for child in _skill_panel.find_children("*", "Button", true, false):
-		if child.get_script() != SKILL_SCRIPT:
-			continue
-		var id := str(child.get("skill_id"))
-		_skill_buttons[id] = child
-		child.pressed.connect(_on_skill_pressed.bind(id))
-		child.text = "%s    %d%%" % [id, _skill_value(id)]
 
 
 # ---------- 数据 ----------
@@ -194,11 +154,6 @@ func _reload_interactions_if_changed() -> void:
 	if not _load_interactions():
 		return
 	_apply_interactions()
-	# 保留本次游戏里已经完成的主动检定，避免热重载把已解锁热点重新隐藏。
-	if _spot_unlocked:
-		_reveal_for_skill("侦查")
-	if _listen_unlocked:
-		_reveal_for_skill("聆听")
 	_refresh_objective(
 		bool(GameState.vars.get("home_found_keys", false)),
 		bool(GameState.vars.get("home_heard_message", false)))
@@ -216,9 +171,7 @@ func _apply_interactions() -> void:
 		var desc := str(info.get("description", ""))
 		button.tooltip_text = desc
 		button.visible = not bool(info.get("initially_hidden", false))
-	for skill_id in _skill_buttons:
-		var skill_button: Button = _skill_buttons[skill_id]
-		skill_button.text = "%s    %d%%" % [skill_id, _skill_value(skill_id)]
+	_register_skill_targets()
 	_notify_exploration_state_changed()
 
 
@@ -295,175 +248,6 @@ func _on_tip_timeout() -> void:
 	_tip_timer.start()
 
 
-# ---------- 主动检定 ----------
-
-func _skill_value(skill_name: String) -> int:
-	var sheet = CharacterDB.active_sheet()
-	if sheet != null:
-		return int(sheet.skill_value(skill_name))
-	return int(BASE_SKILLS.get(skill_name, 0))
-
-
-func _on_skill_pressed(skill_name: String) -> void:
-	if _locked or _transitioning:
-		return
-	if _is_skill_unlocked(skill_name):
-		_tip("你已经用%s检查过房间了。" % skill_name)
-		return
-	_skill_panel.hide()
-	_set_lock("check", true)
-	_pending_skill = skill_name
-	_pending_graph_check = false
-	_roll_and_show(skill_name, "regular")
-
-
-func _roll_and_show(skill_name: String, difficulty: String) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
-	var dice: Dictionary = DICE.d100(rng, _check_bonus(), 0)
-	var result: Dictionary = RULES.level_for(int(dice["value"]), _skill_value(skill_name), difficulty)
-	result["skill"] = skill_name
-	result["roll"] = int(dice["value"])
-	result["difficulty"] = difficulty
-	_pending_success = bool(result["success"])
-	_result_popup.show_result(result)
-
-
-func _on_result_dismissed() -> void:
-	var success := _pending_success
-	_pending_success = false
-	_set_lock("check", false)
-	if _transitioning:
-		_pending_graph_check = false
-		_pending_check_runner = null
-		_pending_skill = ""
-		return
-	if _pending_graph_check:
-		_pending_graph_check = false
-		var runner = _pending_check_runner
-		_pending_check_runner = null
-		if runner != null:
-			runner.resume_check(success)
-		return
-	var skill_name := _pending_skill
-	_pending_skill = ""
-	if not success:
-		_tip("没有发现明显的东西。可以再试一次。")
-		return
-	_unlock_skill(skill_name)
-
-
-func _unlock_skill(skill_name: String) -> void:
-	if skill_name == "侦查" and not _spot_unlocked:
-		_spot_unlocked = true
-		GameState.apply_effects([["bool", "home_investigated_spot", "set", true]])
-		_reveal_for_skill(skill_name)
-		_mark_skill_used(skill_name)
-		_tip(_tip_cfg("spot_success"))
-	elif skill_name == "聆听" and not _listen_unlocked:
-		_listen_unlocked = true
-		GameState.apply_effects([["bool", "home_investigated_listen", "set", true]])
-		_reveal_for_skill(skill_name)
-		_mark_skill_used(skill_name)
-		_tip(_tip_cfg("listen_success"))
-	_apply_skill_success_actions(skill_name)
-	_notify_exploration_state_changed()
-
-
-## 主动检定成功：执行热点里配置的 skill_success_actions。
-## 如果热点还没被点击过，先缓存，等玩家首次点击、显示描述后再执行。
-func _apply_skill_success_actions(skill_name: String) -> void:
-	for id in _hotspots.keys():
-		var hotspot_id := str(id)
-		var info := _hs(hotspot_id)
-		if str(info.get("requires_skill", "")) != skill_name:
-			continue
-		var actions = info.get("skill_success_actions", [])
-		if not (actions is Array) or actions.is_empty():
-			continue
-		if _seen.get(hotspot_id, false):
-			_run_hotspot_actions(hotspot_id, actions)
-		else:
-			_pending_skill_actions[hotspot_id] = actions.duplicate(true)
-
-
-## 执行热点动作数组（主动检定成功、缓存后补执行）。
-func _run_hotspot_actions(hotspot_id: String, actions: Array) -> void:
-	var gen := _exploration_generation
-	for action in actions:
-		if not (action is Dictionary):
-			continue
-		var type := str(action.get("type", ""))
-		Debug.narrative("hotspot", "skill success action %s %s" % [type, JSON.stringify(action)])
-		match type:
-			"show_text":
-				var text := str(action.get("text", ""))
-				if not text.is_empty():
-					_show_observation(_hotspot_label(hotspot_id), text)
-					# 真实游戏里停留一小段时间，让“找到可乐”先于后续对话被看到。
-					# 测试里 home 不在场景树中，直接同步执行，避免测试需要等待。
-					if is_inside_tree():
-						_set_lock("skill_text", true)
-						await get_tree().create_timer(SKILL_TEXT_HOLD).timeout
-						_set_lock("skill_text", false)
-						if gen != _exploration_generation or _transitioning:
-							return
-			"set_flag":
-				var var_name := str(action.get("name", "")).strip_edges()
-				if var_name.is_empty():
-					Debug.narrative("hotspot", "skill success set_flag 变量名为空，已跳过")
-					push_warning("[tutorial_home] skill_success_actions 的 set_flag 变量名为空，已跳过")
-				else:
-					GameState.apply_effects([[
-						str(action.get("kind", "bool")),
-						var_name,
-						str(action.get("op", "set")),
-						action.get("value", true),
-					]])
-			"unlock_hotspot":
-				_unlock_hotspot(str(action.get("hotspot", action.get("id", ""))))
-			"play_dialogue":
-				_play_dialogue(str(action.get("entry", "")), Callable(), Callable())
-				return
-			"change_transition":
-				_run_transition(str(action.get("transition_id", "")))
-				return
-			"leave_scene":
-				_run_transition("leave_home")
-				return
-			_:
-				push_warning("[tutorial_home] skill_success_actions 不支持的动作: " + type)
-
-
-func _reveal_for_skill(skill_name: String) -> void:
-	for id in _hotspots:
-		var info := _hs(id)
-		if str(info.get("requires_skill", "")) != skill_name:
-			continue
-		var button: Button = _hotspots[id]
-		if bool(info.get("initially_hidden", false)):
-			button.visible = true
-		var new_text := str(info.get("unlocked_text", ""))
-		if not new_text.is_empty():
-			button.text = new_text
-
-
-func _mark_skill_used(skill_name: String) -> void:
-	var button: Button = _skill_buttons.get(skill_name, null)
-	if button == null:
-		return
-	button.text = "✓ %s    %d%%" % [skill_name, _skill_value(skill_name)]
-	button.disabled = true
-
-
-func _is_skill_unlocked(skill_name: String) -> bool:
-	if skill_name == "侦查":
-		return _spot_unlocked
-	if skill_name == "聆听":
-		return _listen_unlocked
-	return false
-
-
 # ---------- 热点 → 交互图 ----------
 
 ## 每次点击热点创建一个独立 runner：对话暂停时旧 runner 可以继续等待，
@@ -484,10 +268,10 @@ func _make_runner():
 
 
 func _on_hotspot(id: String) -> void:
+	if SkillManager.is_input_blocked():
+		return
 	if _locked or _transitioning:
 		return
-	if _skill_panel.visible:
-		_skill_panel.hide()
 	var button: Button = _hotspots.get(id, null)
 	if button == null:
 		return
@@ -509,14 +293,9 @@ func _on_hotspot(id: String) -> void:
 	runner.setup(_data, {
 		"vars": GameState.vars,
 		"sheet": sheet,
-		"unlocked": {"spot": _spot_unlocked, "listen": _listen_unlocked},
+		"unlocked": _unlocked_state(),
 	})
 	var started: bool = runner.run(id)
-	# 主动检定成功时如果热点还没被看过，成功动作会在首次点击、显示描述后补执行。
-	if _pending_skill_actions.has(id):
-		var pending: Array = _pending_skill_actions[id]
-		_pending_skill_actions.erase(id)
-		_run_hotspot_actions(id, pending)
 	if not started:
 		if runner == _runner:
 			_runner = null
@@ -555,11 +334,7 @@ func _on_runner_dialogue_file(path: String, entry: String, runner) -> void:
 
 func _on_runner_check(skill_name: String, difficulty: String, runner) -> void:
 	Debug.narrative("interaction", "skill_check %s/%s（热点 %s）" % [skill_name, difficulty, _active_hotspot])
-	_set_lock("check", true)
-	_pending_graph_check = true
-	_pending_skill = ""
-	_pending_check_runner = runner
-	_roll_and_show(skill_name, difficulty)
+	SkillManager.present_check(runner, skill_name, difficulty)
 
 
 func _hotspot_label(hotspot_id: String) -> String:
@@ -753,8 +528,16 @@ func _on_exploration_config_error(_session_id: int, message: String, gen: int) -
 	_tip(message)
 
 
+## 主动技能解锁状态：唯一真相源是 GameState 里的剧情变量。
+func _unlocked_state() -> Dictionary:
+	return {
+		"spot": bool(GameState.vars.get("home_investigated_spot", false)),
+		"listen": bool(GameState.vars.get("home_investigated_listen", false)),
+	}
+
+
 func exploration_unlocked_state() -> Dictionary:
-	var state := {"spot": _spot_unlocked, "listen": _listen_unlocked}
+	var state := _unlocked_state()
 	for id in _hotspots:
 		var button: Button = _hotspots[id]
 		state[str(id)] = button != null and button.visible
@@ -788,7 +571,6 @@ func _play_dialogue(entry: String, after: Callable, on_cancel: Callable = Callab
 	_set_lock("dialogue", true)
 	_desc_panel.visible = false
 	_tip_panel.visible = false
-	_skill_panel.visible = false
 	_panel.visible = true
 	_pending_dialogue_after = Callable()
 	_pending_dialogue_cancel = Callable()
@@ -939,7 +721,6 @@ func _run_transition(transition_id: String) -> void:
 	_room.visible = false
 	_desc_panel.visible = false
 	_tip_panel.visible = false
-	_skill_panel.visible = false
 	_panel.visible = true
 	if not _apply_transition(transition_id):
 		_restore_after_transition_failure()
@@ -968,7 +749,6 @@ func _restore_after_transition_failure() -> void:
 	_room.visible = true
 	_panel.visible = false
 	_desc_panel.visible = true
-	_skill_panel.visible = false
 	_tip(_transition.text)
 
 
@@ -981,7 +761,90 @@ func _apply_transition(transition_id: String) -> bool:
 	return false
 
 
+## 技能图入口/目标适配：SkillManager 是全局单例，场景只负责注册与桥接。
+func create_skill_runner():
+	var runner = RunnerScript.new()
+	add_child(runner)
+	return runner
+
+
+func show_skill_text(text: String) -> void:
+	_show_observation(_active_label, text)
+
+
+func play_skill_dialogue(entry: String, path: String, on_done: Callable, on_cancel: Callable) -> void:
+	_play_dialogue(entry, on_done, on_cancel, path)
+
+
+func set_skill_lock(locked: bool) -> void:
+	_set_lock("skill", locked)
+
+
+func is_skill_blocked() -> bool:
+	return _locked or _transitioning
+
+
+func get_dialogue_panel():
+	return _panel
+
+
+func get_skill_context() -> Dictionary:
+	return {
+		"unlocked": _unlocked_state(),
+		"state_tables": _data.get("state_tables", {}),
+		"functions": _data.get("functions", {}),
+	}
+
+
+func unlock_skill_hotspot(hotspot_id: String) -> void:
+	_unlock_hotspot(hotspot_id)
+
+
+func run_skill_transition(transition_id: String) -> void:
+	Debug.narrative("skill", "transition %s" % transition_id)
+	_run_transition(transition_id)
+
+
+func leave_skill_scene() -> void:
+	_run_transition("leave_home")
+
+
+func _register_skill_targets() -> void:
+	SkillManager.clear_targets()
+	for key in _hotspots:
+		var hotspot_id := str(key)
+		var button: Button = _hotspots[key]
+		if button == null:
+			continue
+		var target = preload("res://Sctipt/Skills/SkillTarget.gd").new()
+		target.id = hotspot_id
+		target.kind = "hotspot"
+		var captured_button := button
+		var captured_id := hotspot_id
+		target.hit_callable = func(pos: Vector2) -> bool:
+			return is_instance_valid(captured_button) and captured_button.visible and captured_button.get_global_rect().has_point(pos)
+		target.center_callable = func() -> Vector2:
+			return captured_button.get_global_rect().get_center()
+		target.highlight_callable = func(on: bool) -> void:
+			if is_instance_valid(captured_button):
+				captured_button.modulate = Color(1.0, 0.9, 0.55) if on else Color.WHITE
+		target.graph_callable = func(skill_id: String) -> Dictionary:
+			return _skill_graph_for(captured_id, skill_id)
+		SkillManager.register_target(target)
+
+
+func _skill_graph_for(hotspot_id: String, skill_id: String) -> Dictionary:
+	var info := _hs(hotspot_id)
+	var graphs = info.get("skill_graphs", {})
+	if graphs is Dictionary:
+		var graph = graphs.get(skill_id, {})
+		if graph is Dictionary:
+			return graph
+	return {}
+
+
 func _exit_tree() -> void:
+	SkillManager.unregister_scene_adapter(self)
 	var session = _exploration_session
 	_exploration_session = null
 	if session != null:

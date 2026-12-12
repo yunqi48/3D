@@ -2,9 +2,18 @@ extends RefCounted
 
 const DIRECTOR := preload("res://Sctipt/SceneDirector.gd")
 const FIXTURE := "res://tests/fixtures/tutorial_home_interactions.json"
+const RESET_FLAGS := [
+	"home_found_keys", "home_heard_message", "home_investigated_spot",
+	"home_investigated_listen", "coat_first_click", "cola_taken", "home_key",
+	"cola", "message", "tutorial_wait_probe",
+]
 
 
 func run(t) -> void:
+	SkillManager.reset_for_test()
+	for key in RESET_FLAGS:
+		GameState.vars.erase(key)
+
 	var packed = load("res://Scene/tutorial_home.tscn")
 	t.expect_true(packed != null, "教程场景可加载")
 	if packed == null:
@@ -24,15 +33,20 @@ func run(t) -> void:
 	home.call("_on_hotspot", "coat")
 	t.expect_false(bool(GameState.vars.get("home_found_keys", false)), "未侦查时不能拿钥匙")
 
-	# 主动检定成功解锁
-	home.call("_unlock_skill", "侦查")
-	t.expect_true(bool(home.get("_spot_unlocked")), "侦查解锁")
-	var hotspots: Dictionary = home.get("_hotspots")
-	var drawer: Button = hotspots["drawer"]
-	t.expect_true(drawer.visible, "抽屉出现")
+	# SkillManager 注册了热点目标，且技能图来自交互文件
+	var targets: Dictionary = SkillManager.get_detector().get("_targets")
+	t.expect_true(targets.has("desk"), "desk 目标已注册")
+	t.expect_true(targets.has("machine"), "machine 目标已注册")
+	t.expect_false(targets["desk"].graph_for("侦查").is_empty(), "desk 有侦查技能图")
+	t.expect_false(targets["machine"].graph_for("聆听").is_empty(), "machine 有聆听技能图")
+	t.expect_true(targets["desk"].graph_for("聆听").is_empty(), "desk 没有聆听图")
 
-	home.call("_unlock_skill", "聆听")
-	t.expect_true(bool(home.get("_listen_unlocked")), "聆听解锁")
+	# 模拟技能成功：剧情变量是 unlocked 状态的唯一真相源
+	GameState.vars["home_investigated_spot"] = true
+	GameState.vars["home_investigated_listen"] = true
+	var hotspots: Dictionary = home.get("_hotspots")
+	home.call("_unlock_hotspot", "drawer")
+	t.expect_true((hotspots["drawer"] as Button).visible, "unlock_hotspot 动作让抽屉出现")
 
 	# 第一次点外套只设置 first_click，不拿钥匙
 	home.call("_on_hotspot", "coat")
@@ -84,7 +98,7 @@ func run(t) -> void:
 	t.expect(str(panel3.get("dialogues")[door_index].get("dialogue_name", "")), "Accidental.001", "门转场从入口开始")
 	home3.free()
 
-	# 等待对话期间点击无动作物件后，场景必须仍可操作（否则 Tab 呼不出技能表）。
+	# 等待对话期间场景仍可操作，但技能栏闸门拒绝打开。
 	var wait_path := "user://tutorial_wait_unlock_test.json"
 	JsonHelper.save_json_file(wait_path, [
 		{
@@ -109,8 +123,9 @@ func run(t) -> void:
 	t.expect_true(wait_panel.start_dialogue("WaitProbe.001"), "进入等待节点")
 	t.expect_true(wait_panel.is_waiting(), "等待节点已暂停")
 	t.expect_false(bool(wait_home.get("_locked")), "等待时场景解锁")
+	t.expect_false(SkillManager.can_open_toolbar(), "对话等待时技能栏闸门拒绝")
 	wait_home.call("_on_hotspot", "desk")
-	t.expect_false(bool(wait_home.get("_locked")), "点击无动作物件后仍解锁，可呼出技能表")
+	t.expect_false(bool(wait_home.get("_locked")), "点击无动作物件后仍解锁")
 	wait_home.free()
 	GameState.vars.erase("tutorial_wait_probe")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(wait_path))
@@ -133,3 +148,7 @@ func run(t) -> void:
 	GameState.vars.erase("defaults_test_flag")
 	GameState.vars.erase("defaults_test_num")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+
+	SkillManager.reset_for_test()
+	for key in RESET_FLAGS:
+		GameState.vars.erase(key)

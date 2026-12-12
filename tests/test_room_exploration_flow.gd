@@ -107,6 +107,20 @@ func run(t) -> void:
 	# 用户路径：探索中点击书桌 -> 主动侦查成功 -> 立即弹出可乐剧情。
 	for key in ["cola", "gun", "message", "home_investigated_spot"]:
 		GameState.vars.erase(key)
+	var old_char_path := CharacterDB.path
+	CharacterDB.path = "user://room_exploration_chars.json"
+	JsonHelper.save_json_file(CharacterDB.path, [
+		{
+			"pid": 2, "name": "测试", "is_player": true,
+			"sheet": {
+				"age": 30,
+				"characteristics": {"STR": 60, "CON": 60, "SIZ": 55, "DEX": 75, "APP": 50, "INT": 50, "POW": 60, "EDU": 55},
+				"luck": 45, "skills": {"侦查": 60}, "credit_rating": 15,
+			},
+		},
+	])
+	CharacterDB.reload_from_disk()
+	SkillManager.reset_for_test()
 	var skill_room = load("res://Scene/tutorial_home.tscn").instantiate()
 	skill_room.set("interaction_path", "res://Text/tutorial_home_interactions.json")
 	skill_room._ready()
@@ -117,10 +131,18 @@ func run(t) -> void:
 	t.expect_false(skill_panel.is_active(), "侦查前没有对话")
 	skill_room.call("_on_hotspot", "desk")
 	t.expect_false(skill_panel.is_active(), "只点书桌不会弹出可乐剧情")
-	skill_room.call("_unlock_skill", "侦查")
+	var targets: Dictionary = SkillManager.get_detector().get("_targets")
+	t.expect_true(targets.has("desk"), "探索房间注册书桌目标")
+	t.expect_true(SkillManager.request_execute("侦查", targets["desk"]), "启动侦查技能图")
+	t.expect_true(SkillManager.has_pending_check(), "侦查检定进入全局结果卡")
+	SkillManager.force_resolve_check_for_test(true)
 	t.expect(skill_panel.dialogues[skill_panel.get("current_index")].get("dialogue_name"),
 		"accidental_home.008", "侦查成功后立即弹出可乐剧情")
 	skill_room.free()
+	SkillManager.reset_for_test()
+	CharacterDB.path = old_char_path
+	CharacterDB.reload_from_disk()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://room_exploration_chars.json"))
 	for key in ["cola", "gun", "message", "home_investigated_spot"]:
 		GameState.vars.erase(key)
 

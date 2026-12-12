@@ -50,6 +50,10 @@ func run(t) -> void:
 	desk_actions.append({
 		"type": "skill_check", "skill": "侦查", "difficulty": "regular", "success": [], "failure": [],
 	})
+	# 数据迁移后书桌不再有 skill_success_actions；补一个 set_flag 覆盖变量下拉。
+	desk_actions.append({
+		"type": "set_flag", "kind": "bool", "name": "cola", "op": "set", "value": true,
+	})
 	desk_states[0]["actions"] = desk_actions
 	panel.focus_hotspot("desk")
 	var selectors: Array = []

@@ -431,20 +431,29 @@
 			"mode": "object",
 			"description": "",
 			"content": "桌子上比较乱，打眼望过去没发现可乐，说不定你要找找",
-			"requires_skill": "侦查",
-			"skill_success_actions": [
-				{
-					"type": "show_text",
-					"text": "你从杂乱的桌子上找到了可乐"
-				},
-				{
-					"type": "set_flag",
-					"kind": "bool",
-					"name": "cola",
-					"op": "set",
-					"value": true
+			"skill_graphs": {
+				"侦查": {
+					"nodes": [
+						{"id": "evt", "type": "hotspot_event", "pos": [0, 0]},
+						{"id": "check", "type": "skill_check", "pos": [260, 0], "skill": "侦查", "difficulty": "regular"},
+						{"id": "ok_text", "type": "show_text", "pos": [520, -100], "text": "你从杂乱的桌子上找到了可乐"},
+						{"id": "set_cola", "type": "set_flag", "pos": [760, -100], "kind": "bool", "name": "cola", "op": "set", "value": true},
+						{"id": "set_spot", "type": "set_flag", "pos": [960, -100], "kind": "bool", "name": "home_investigated_spot", "op": "set", "value": true},
+						{"id": "fail_text", "type": "show_text", "pos": [520, 100], "text": "你在桌上翻找了一会儿，没有发现可乐。"},
+						{"id": "ok_end", "type": "end", "pos": [1160, -100]},
+						{"id": "fail_end", "type": "end", "pos": [760, 100]}
+					],
+					"edges": [
+						{"from": "evt", "from_pin": "exec", "to": "check", "to_pin": "exec"},
+						{"from": "check", "from_pin": "success", "to": "ok_text", "to_pin": "exec"},
+						{"from": "ok_text", "from_pin": "exec", "to": "set_cola", "to_pin": "exec"},
+						{"from": "set_cola", "from_pin": "exec", "to": "set_spot", "to_pin": "exec"},
+						{"from": "set_spot", "from_pin": "exec", "to": "ok_end", "to_pin": "exec"},
+						{"from": "check", "from_pin": "failure", "to": "fail_text", "to_pin": "exec"},
+						{"from": "fail_text", "from_pin": "exec", "to": "fail_end", "to_pin": "exec"}
+					]
 				}
-			],
+			},
 			"states": [
 				{
 					"if": [["bool", "cola", "==", false]],
@@ -627,24 +636,37 @@
 					}
 				]
 			},
-			"requires_skill": "聆听",
 			"unlocked_text": "座机",
 			"mode": "object",
 			"description": "",
 			"content": "座机的指示灯亮着，似乎有人给你留过言",
+			"skill_graphs": {
+				"聆听": {
+					"nodes": [
+						{"id": "evt", "type": "hotspot_event", "pos": [0, 0]},
+						{"id": "check", "type": "skill_check", "pos": [260, 0], "skill": "聆听", "difficulty": "regular"},
+						{"id": "ok_text", "type": "show_text", "pos": [520, -100], "text": "你听见答录机里磁带转动的声音。"},
+						{"id": "set_msg", "type": "set_flag", "pos": [760, -100], "kind": "bool", "name": "message", "op": "set", "value": true},
+						{"id": "set_listen", "type": "set_flag", "pos": [960, -100], "kind": "bool", "name": "home_investigated_listen", "op": "set", "value": true},
+						{"id": "fail_text", "type": "show_text", "pos": [520, 100], "text": "你没有听出什么。"},
+						{"id": "ok_end", "type": "end", "pos": [1160, -100]},
+						{"id": "fail_end", "type": "end", "pos": [760, 100]}
+					],
+					"edges": [
+						{"from": "evt", "from_pin": "exec", "to": "check", "to_pin": "exec"},
+						{"from": "check", "from_pin": "success", "to": "ok_text", "to_pin": "exec"},
+						{"from": "ok_text", "from_pin": "exec", "to": "set_msg", "to_pin": "exec"},
+						{"from": "set_msg", "from_pin": "exec", "to": "set_listen", "to_pin": "exec"},
+						{"from": "set_listen", "from_pin": "exec", "to": "ok_end", "to_pin": "exec"},
+						{"from": "check", "from_pin": "failure", "to": "fail_text", "to_pin": "exec"},
+						{"from": "fail_text", "from_pin": "exec", "to": "fail_end", "to_pin": "exec"}
+					]
+				}
+			},
 			"states": [
 				{
 					"if": [["bool", "message", "==", false]],
-					"text": "似乎有人给你留言了",
-					"actions": [
-						{
-							"type": "set_flag",
-							"kind": "bool",
-							"name": "message",
-							"op": "set",
-							"value": true
-						}
-					]
+					"text": "似乎有人给你留言了"
 				}
 			]
 		},
