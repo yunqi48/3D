@@ -133,7 +133,8 @@ func notify_sheet_changed() -> void:
 
 func _active_sheet():
 	if not sheet_provider.is_valid():
-		return null
+		# --script 测试模式下 autoload 的 _ready 可能不执行，这里兜底注入默认来源。
+		sheet_provider = func(): return CharacterDB.active_sheet()
 	return sheet_provider.call()
 
 

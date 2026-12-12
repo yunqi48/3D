@@ -12,6 +12,13 @@ var _button: Button
 
 
 func _ready() -> void:
+	_ensure_ui()
+
+
+## --script 测试模式下节点 _ready 可能不执行，show_result 前兜底构建一次。
+func _ensure_ui() -> void:
+	if _panel != null:
+		return
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -45,6 +52,7 @@ func _ready() -> void:
 
 
 func show_result(result: Dictionary) -> void:
+	_ensure_ui()
 	_title.text = "%s检定" % str(result.get("skill", ""))
 	var ok := bool(result.get("success", false))
 	var color := "#7fd88f" if ok else "#ff6b6b"
@@ -55,7 +63,8 @@ func show_result(result: Dictionary) -> void:
 		int(result.get("target", 0)), difficulty_text,
 	]
 	show()
-	_button.grab_focus()
+	if is_inside_tree():
+		_button.grab_focus()
 
 
 func _dismiss() -> void:
