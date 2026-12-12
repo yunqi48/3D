@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "skills": {
+    "侦查": {
+      "display_name": "侦查",
+      "mode": "drag",
+      "target_kinds": ["hotspot"],
+      "cost": {"resource": "MP", "amount": 1},
+      "interaction": {"default_graph": ""}
+    },
+    "聆听": {
+      "display_name": "聆听",
+      "mode": "drag",
+      "target_kinds": ["hotspot"],
+      "cost": {"resource": "MP", "amount": 1},
+      "interaction": {"default_graph": ""}
+    }
+  }
+}
