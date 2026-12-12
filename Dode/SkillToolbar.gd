@@ -345,7 +345,9 @@ func _finish_drag(pos: Vector2) -> void:
 	var skill_id := _drag_skill
 	_cleanup_drag()
 	if target != null:
-		_mgr().request_execute(skill_id, target)
+		var ok: bool = _mgr().request_execute(skill_id, target)
+		if not ok:
+			_set_hint("无法对该目标使用技能")
 	else:
 		_set_hint("无效目标，未消耗资源")
 	_sync_visibility()
@@ -392,13 +394,17 @@ func _notification(what: int) -> void:
 func _sync_visibility() -> void:
 	_ensure_ui()
 	var allowed: bool = _mgr().can_open_toolbar()
-	if not allowed and not dragging:
+	if not allowed:
+		# 拖动中状态失效：先取消拖动，再收起（避免隐藏后仍在跟踪鼠标）。
+		if dragging:
+			_cancel_drag()
+			return
 		# 对话/等待/转场：关闭 UI 状态并收起；技能执行期间只收起，结束后可恢复。
 		if not _mgr().is_busy() and InputManager.ui_open():
 			InputManager.set_ui_open(false)
 		_set_shown(false)
 		return
-	_set_shown((InputManager.ui_open() or dragging) and allowed)
+	_set_shown(InputManager.ui_open() or dragging)
 
 
 func _set_shown(show_now: bool) -> void:
