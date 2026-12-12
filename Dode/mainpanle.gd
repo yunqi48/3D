@@ -74,8 +74,6 @@ var _session_id := 0
 var _session_open := false
 ## 当前说话人立绘路径（已解析，暂未渲染）
 var _current_avatar: String = ""
-## 检定结果卡（GameState.check_resolved）
-var _check_popup: Control
 ## 结果卡显示期间锁住推进
 var _awaiting_check: bool = false
 ## 关闭结果卡的那一帧挡住 ADVANCE，避免跳句
@@ -84,8 +82,6 @@ var _skip_advance_frame: bool = false
 var _advance_armed: bool = true
 ## 被动检定：本节点台词打完后自动掷
 var _pending_check: Dictionary = {}
-## 结果卡关闭后要执行的跳转
-var _check_after: Callable
 ## 等待外部状态变化：支持多个「条件 -> 后续对话」分支，任一条件满足后自动续接
 var _waiting := false
 var _wait_ready := false
@@ -103,16 +99,6 @@ func _ready() -> void:
 	hide()
 	$DialogueBox/Margin/VBox/Line/SpeakerText.text = ""
 	$DialogueBox/Margin/VBox/Line/SpeakText.text = ""
-	_check_popup = preload("res://Dode/CheckPopup.gd").new()
-	add_child(_check_popup)
-	_check_popup.dismissed.connect(func() -> void:
-		_awaiting_check = false
-		_skip_advance_frame = true
-		var cont := _check_after
-		_check_after = Callable()
-		if cont.is_valid():
-			cont.call())
-	GameState.check_resolved.connect(_on_check_resolved)
 	GameState.state_changed.connect(_on_state_changed)
 	load_dialogue_file(dialogue_path)
 	if not auto_start_entry.is_empty() and not dialogues.is_empty():
@@ -268,14 +254,13 @@ func _clear_session_runtime() -> void:
 	_awaiting_check = false
 	_skip_advance_frame = false
 	_pending_check = {}
-	_check_after = Callable()
 	_waiting = false
 	_wait_ready = false
 	_wait_branches = []
 	_wait_resume_name = ""
 	_wait_entry = ""
-	if _check_popup != null:
-		_check_popup.hide()
+	# 会话被替换/终止时丢弃全局结果卡，避免旧回调推进旧对话。
+	SkillManager.clear_pending_check()
 	_clear_choices()
 
 
@@ -317,12 +302,6 @@ func _consume_advance_press() -> bool:
 		return false
 	_advance_armed = false
 	return true
-
-func _on_check_resolved(result: Dictionary) -> void:
-	_awaiting_check = true
-	if _check_popup != null:
-		_check_popup.show_result(result)
-
 
 # 空格/回车/手柄 A 键：打字中跳过，无选项时推进（有选项时由选项按钮接管）
 func _advance() -> void:
@@ -374,21 +353,23 @@ func _run_dialogue_check(check: Dictionary, fallback_target: String) -> void:
 	var difficulty := str(check.get("difficulty", "regular"))
 	var bonus := int(check.get("bonus", 0))
 	var penalty := int(check.get("penalty", 0))
-	var result := GameState.roll_check(skill, difficulty, bonus, penalty)
-	Debug.narrative("dialogue", "check skill=%s difficulty=%s success=%s roll=%s" % [
-		skill, difficulty, str(result.get("success", false)), str(result.get("roll", ""))])
 	var success_target := str(check.get("success", ""))
 	var failure_target := str(check.get("failure", ""))
 	if success_target.is_empty():
 		success_target = fallback_target
 	if failure_target.is_empty():
 		failure_target = fallback_target
-	if result.has("error"):
+	Debug.narrative("dialogue", "check skill=%s difficulty=%s" % [skill, difficulty])
+	_awaiting_check = true
+	var accepted := SkillManager.request_check(skill, difficulty, bonus, penalty,
+		func(success: bool) -> void:
+			_awaiting_check = false
+			_skip_advance_frame = true
+			_goto_name(success_target if success else failure_target))
+	if not accepted:
+		_awaiting_check = false
+		_skip_advance_frame = true
 		_goto_name(failure_target)
-		return
-	var ok := bool(result.get("success", false))
-	_check_after = func() -> void:
-		_goto_name(success_target if ok else failure_target)
 
 # 在对话列表中按 DialogueName 查找，找不到返回 -1
 func _find_by_name(target_name: String) -> int:
