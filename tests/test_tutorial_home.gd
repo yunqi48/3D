@@ -48,6 +48,11 @@ func run(t) -> void:
 	home.call("_unlock_hotspot", "drawer")
 	t.expect_true((hotspots["drawer"] as Button).visible, "unlock_hotspot 动作让抽屉出现")
 
+	# Tab/空格只服务技能栏和对话推进，不能用来切换/点击房间热点。
+	for hotspot_id in hotspots:
+		t.expect((hotspots[hotspot_id] as Button).focus_mode, Control.FOCUS_NONE,
+			"热点不接受 Tab 焦点: " + str(hotspot_id))
+
 	# 第一次点外套只设置 first_click，不拿钥匙
 	home.call("_on_hotspot", "coat")
 	t.expect_false(bool(GameState.vars.get("home_found_keys", false)), "第一次点外套只观察")

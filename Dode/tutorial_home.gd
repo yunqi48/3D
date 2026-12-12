@@ -132,6 +132,8 @@ func _connect_hotspots() -> void:
 		if id.is_empty():
 			id = str(child.name)
 		_hotspots[id] = child
+		# 房间热点只接受鼠标点击：不要让 Tab 把焦点切到热点、空格再触发它。
+		child.focus_mode = Control.FOCUS_NONE
 		child.pressed.connect(_on_hotspot.bind(id))
 
 
