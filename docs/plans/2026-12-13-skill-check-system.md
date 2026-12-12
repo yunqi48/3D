@@ -2,9 +2,9 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** 在现有 Godot 视觉小说项目中实现一套全局单例的鉴定技能系统：Tab 呼出技能栏，自由探索时点击/拖动技能到合法目标，扣除角色卡资源，所有结果由现有 InteractionRunner 执行。
+**Goal:** 在现有 Godot 视觉小说项目中实现一套全局单例的鉴定系统：Tab 呼出技能栏，自由探索时点击/拖动技能到合法目标，扣除角色卡资源，所有技能结果和**对话节点/选项检定**都走同一个全局检定系统，结果内容由现有 InteractionRunner 执行。
 
-**Architecture:** `SkillManager` 是全局 autoload 单例，统一管理技能配置、状态机、资源扣除、目标注册、执行器和唯一的检定结果卡。`SkillToolbar` 作为它的 CanvasLayer 子节点全局存在；场景通过 `SkillSceneAdapter` 注册对话桥接、热点目标、锁定状态和 runner 工厂。`InteractionRunner` 增加技能图入口和带原因的终止信号；技能图内部继续使用现有 `skill_check` / `show_text` / `set_flag` / `play_dialogue` / `unlock_hotspot` / `change_transition` 节点。
+**Architecture:** `SkillManager` 是全局 autoload 单例，统一管理技能配置、状态机、资源扣除、目标注册、执行器、对话检定入口和**唯一的检定结果卡**。`SkillToolbar` 作为它的 CanvasLayer 子节点全局存在；场景通过 `SkillSceneAdapter` 注册对话桥接、热点目标、锁定状态和 runner 工厂。`InteractionRunner` 增加技能图入口和带原因的终止信号；技能图内部继续使用现有 `skill_check` / `show_text` / `set_flag` / `play_dialogue` / `unlock_hotspot` / `change_transition` 节点。`mainpanle` 不再自己创建结果卡，所有 `check` 都委托给 `SkillManager.request_check()`。
 
 **Tech Stack:** Godot 4.8 / GDScript / 现有 `GameState`、`InteractionRunner`、`DialoguePanel`、`TransitionController`。
 
@@ -15,7 +15,7 @@
 这些决策已经由用户确认，执行时不要重新讨论：
 
 1. **资源来源：选项 B**。资源直接放在 CoC 角色卡里；把 `CharacterSheet` 改成可读可修改，技能执行从当前角色卡扣除。不要用 `GameState.vars` 当技能资源主存储。
-2. **鉴定系统只保留一个，全局单例**。所有技能检定使用 `SkillManager` 这一个全局系统的结果卡；不要再建每个场景一套技能结果面板。
+2. **鉴定系统只保留一个，全局单例**。所有检定——包括技能检定、交互图 `skill_check`、对话节点 `check`、选项 `check`——都使用 `SkillManager` 的唯一全局结果卡；不再保留 `mainpanle` 自己的 `CheckPopup`，也不再保留 tutorial 的 `ResultPopup` 技能路径。
 3. **扣费时机**：`InteractionRunner` 成功接受技能执行请求后扣费。之后无论鉴定失败、主动取消、异常终止还是场景切换，都**不退还**。
 4. **SkillManager 是全局 autoload 单例**。场景切换不销毁它；场景通过适配器注册/注销。
 5. 其他采用上一轮推荐默认值：
@@ -29,7 +29,8 @@
 ## 1. 当前项目状态（执行前必读）
 
 - 当前分支：`feature/coc-character-system`
-- 当前提交：`2b4b028 feat: add event-driven exploration and narrative interaction updates`
+- 代码基线：`2b4b028 feat: add event-driven exploration and narrative interaction updates`
+- 计划提交：以包含本文件的 `docs:` 提交为起点
 - 测试基线：`checks=922 failures=0`，`ALL TESTS PASSED`
 - Godot 可执行文件（本机）：
   `D:/Software/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe`
@@ -826,28 +827,17 @@ git commit -m "feat: add skill target registry and detector"
 
 ---
 
-## Task 6: GameState 的静默掷骰与全局 SkillManager
+## Task 6: 全局 SkillManager 与 SkillExecutor
 
 **Files:**
-- Modify: `Sctipt/GameState.gd`
 - Create: `Sctipt/Skills/SkillManager.gd`
 - Create: `Sctipt/Skills/SkillExecutor.gd`
 - Modify: `project.godot`
 - Test: `tests/test_skill_manager.gd`
 
-**Step 1: GameState.roll_check 增加静默参数**
+**Step 1: 保持 GameState.roll_check 不变**
 
-修改 `Sctipt/GameState.gd`：
-
-```gdscript
-func roll_check(skill_name: String, difficulty: String, bonus := 0, penalty := 0, announce := true) -> Dictionary:
-	...
-	if announce:
-		check_resolved.emit(result)
-	return result
-```
-
-现有调用不传 `announce`，行为不变。技能系统用 `announce=false` 自己显示全局结果卡，避免 `mainpanle` 再弹一次。
+不要给它加 `announce` 参数。所有检定继续发 `GameState.check_resolved`，让 `RoomExplorationSession` 等非 UI 监听者继续工作；`mainpanle` 会移除自己的结果卡监听，`SkillManager` 成为唯一的结果卡 UI。
 
 **Step 2: 写失败测试**
 
@@ -949,7 +939,7 @@ class _FakeAdapter:
   - 创建 `SkillExecutor` 子节点并连接 `executor.finished` → `_on_executor_finished`；
   - 设置 `InputManager.ui_open_gate = func(): return can_open_toolbar()`；
   - 连接 `TransitionController.transition_started` → `cancel_current("scene_changed")`；
-  - 创建全局 UI（Task 7 再补 Toolbar/CheckPopup；本 Task 可先创建空的 CanvasLayer 占位）。
+  - 创建全局 UI（Task 8 再补 Toolbar；CheckPopup 在 Step 5 创建）。
 - `register_scene_adapter(adapter)` / `unregister_scene_adapter(adapter)`
 - `register_target(target)` / `unregister_target(id)` / `clear_targets()`
 - `can_open_toolbar()`：
@@ -973,7 +963,8 @@ class _FakeAdapter:
 - `cancel_current(reason)`：
   - 如果 EXECUTING：state CANCELLING；`_executor.cancel(reason)`；不退款
 - `on_executor_finished(reason)`（也供测试适配器调用）：
-  - state IDLE；`_paid = false`；`_adapter.set_skill_lock(false)`；emit finished；清空 current；通知 Toolbar 刷新（Task 7）
+  - state IDLE；`_paid = false`；`_adapter.set_skill_lock(false)`；`clear_pending_check()`；emit finished；清空 current；通知 Toolbar 刷新（Task 8）
+- `_on_transition_started(transition_id)`：`cancel_current("scene_changed")`；`clear_pending_check()`；`clear_targets()`；隐藏 Toolbar。
 - `is_busy()` / `is_input_blocked()` / `get_state()`
 - `set_test_target(target)` / `reset_for_test()`（测试用：注册单个目标、清空状态；不要在生产路径使用）
 - `set_test_adapter(adapter)`（测试用）
@@ -1014,7 +1005,7 @@ SkillManager="*res://Sctipt/Skills/SkillManager.gd"
   --headless --editor --quit --path "D:/Project/GodotProject/3D"
 ```
 
-**Step 5: 实现全局结果卡（本 Task 先接 CheckPopup）**
+**Step 5: 实现唯一的全局结果卡与通用检定入口**
 
 在 `SkillManager._ready()` 中创建：
 
@@ -1028,27 +1019,58 @@ check_layer.add_child(_check_popup)
 _check_popup.dismissed.connect(_on_check_dismissed)
 ```
 
-`present_check(runner, skill, difficulty)`：
+通用检定入口（技能图、对话节点、选项都调用它）：
 
 ```gdscript
-func present_check(runner, skill: String, difficulty: String) -> void:
-	if runner == null or not is_instance_valid(runner):
-		return
-	_pending_check_runner = runner
-	_pending_check_result = GameState.roll_check(skill, difficulty, 0, 0, false)
-	_check_popup.show_result(_pending_check_result)
+var _pending_check: Dictionary = {}
+
+## 所有检定的唯一入口。on_resolved(success: bool) 在玩家关闭结果卡后执行。
+func request_check(skill: String, difficulty: String, bonus := 0, penalty := 0, on_resolved: Callable = Callable()) -> bool:
+	if not _pending_check.is_empty():
+		# 同一时间只允许一个检定结果卡；调用方应保证不会并发。
+		# 仍然回调 false，避免 runner/对话卡死在等待状态。
+		if on_resolved.is_valid():
+			on_resolved.call(false)
+		return true
+	var result := GameState.roll_check(skill, difficulty, bonus, penalty)
+	if result.has("error"):
+		if on_resolved.is_valid():
+			on_resolved.call(false)
+		return true
+	_pending_check = {
+		"callback": on_resolved,
+		"result": result,
+	}
+	_check_popup.show_result(result)
+	return true
 
 
 func _on_check_dismissed() -> void:
-	var runner = _pending_check_runner
-	_pending_check_runner = null
-	var result = _pending_check_result
-	_pending_check_result = {}
-	if runner != null and is_instance_valid(runner) and runner.has_method("resume_check"):
-		runner.resume_check(bool(result.get("success", false)))
+	var pending := _pending_check
+	_pending_check = {}
+	var result: Dictionary = pending.get("result", {})
+	var callback: Callable = pending.get("callback", Callable())
+	if callback.is_valid():
+		callback.call(bool(result.get("success", false)))
+
+
+## 场景切换、runner 被取消、对话会话被替换时调用：丢弃未完成的结果卡。
+func clear_pending_check() -> void:
+	_pending_check = {}
+	if _check_popup != null:
+		_check_popup.hide()
+
+
+## InteractionRunner 的 skill_check 节点专用包装。
+func present_check(runner, skill: String, difficulty: String, bonus := 0, penalty := 0) -> void:
+	if runner == null or not is_instance_valid(runner):
+		return
+	request_check(skill, difficulty, bonus, penalty, func(success: bool) -> void:
+		if runner != null and is_instance_valid(runner) and runner.has_method("resume_check"):
+			runner.resume_check(success))
 ```
 
-这是**唯一的技能检定结果卡**；tutorial 的旧 `ResultPopup` 不再用于技能检定。
+这是全项目**唯一**的检定结果卡：技能图、交互图 `skill_check`、对话节点 `check`、选项 `check` 全部走这里。`GameState.check_resolved` 仍然发出，供 `RoomExplorationSession` 等非 UI 监听者使用，但 `mainpanle` 不再监听它。
 
 **Step 6: 跑测试**
 
@@ -1057,13 +1079,108 @@ Expected: `test_skill_manager` 通过；全量测试通过。
 **Step 7: Commit**
 
 ```bash
-git add Sctipt/GameState.gd Sctipt/Skills/SkillManager.gd Sctipt/Skills/SkillExecutor.gd project.godot tests/test_skill_manager.gd tests/run_tests.gd
+git add Sctipt/Skills/SkillManager.gd Sctipt/Skills/SkillExecutor.gd project.godot tests/test_skill_manager.gd tests/run_tests.gd
 git commit -m "feat: add global skill manager and executor"
 ```
 
 ---
 
-## Task 7: 全局 SkillToolbar UI
+## Task 7: 将对话节点/选项检定并入全局系统
+
+**Files:**
+- Modify: `Dode/mainpanle.gd`
+- Test: `tests/test_dialogue_global_check.gd`
+
+**Step 1: 写失败测试**
+
+创建 `tests/test_dialogue_global_check.gd`，覆盖：
+
+1. 对话节点级 `check`：
+   - 构造临时对话：节点 A 带 `check`，success → B，failure → C；
+   - 启动 A 并跳过打字；`_typing_finished` 后应调用 `SkillManager.request_check`；
+   - 断言 `SkillManager.has_pending_check()` 为 true；
+   - `SkillManager.force_resolve_check_for_test(true)` 后当前节点是 B；
+   - 重新启动 A，`force_resolve_check_for_test(false)` 后当前节点是 C。
+2. 选项级 `check`：
+   - 节点带一个带 `check` 的选项；
+   - 调用 `_on_choice_selected(choice)`；
+   - 断言 pending；resolve 后进入 success/failure 目标。
+3. `GameState.check_resolved` 仍然发出（`RoomExplorationSession` 依赖它）。
+4. `mainpanle` 不再有自己的 `_check_popup` 属性/子节点。
+
+测试辅助 API（在 `SkillManager` 中实现）：
+
+```gdscript
+func has_pending_check() -> bool:
+	return not _pending_check.is_empty()
+
+
+func force_resolve_check_for_test(success: bool) -> void:
+	var pending := _pending_check
+	_pending_check = {}
+	var callback: Callable = pending.get("callback", Callable())
+	if callback.is_valid():
+		callback.call(success)
+```
+
+**Step 2: 修改 mainpanle**
+
+删除：
+
+- `var _check_popup: Control`
+- `_ready()` 里 `_check_popup = preload("res://Dode/CheckPopup.gd").new()`、`add_child`、`dismissed.connect`
+- `GameState.check_resolved.connect(_on_check_resolved)`
+- `_on_check_resolved()` 函数
+- `_reset_runtime()` / `_clear_session_runtime()` 里的 `_check_popup.hide()`
+
+把 `_run_dialogue_check()` 改成：
+
+```gdscript
+func _run_dialogue_check(check: Dictionary, fallback_target: String) -> void:
+	var skill := str(check.get("skill", ""))
+	var difficulty := str(check.get("difficulty", "regular"))
+	var bonus := int(check.get("bonus", 0))
+	var penalty := int(check.get("penalty", 0))
+	var success_target := str(check.get("success", ""))
+	var failure_target := str(check.get("failure", ""))
+	if success_target.is_empty():
+		success_target = fallback_target
+	if failure_target.is_empty():
+		failure_target = fallback_target
+	_awaiting_check = true
+	var accepted := SkillManager.request_check(skill, difficulty, bonus, penalty,
+		func(success: bool) -> void:
+			_awaiting_check = false
+			_skip_advance_frame = true
+			_goto_name(success_target if success else failure_target))
+	if not accepted:
+		_awaiting_check = false
+		_skip_advance_frame = true
+		_goto_name(failure_target)
+```
+
+注意：
+
+- 不要再调用 `GameState.roll_check()`；统一由 `SkillManager.request_check()` 掷骰和显示结果。
+- `_awaiting_check` 仍然用于阻止空格推进。
+- `GameState.check_resolved` 信号仍由 `GameState.roll_check()` 发出；`RoomExplorationSession` 和现有测试继续工作。
+- 选项级 `check` 走 `_on_choice_selected()` → `_run_dialogue_check()`，不需要单独改。
+- 在 `_clear_session_runtime()` 里调用 `SkillManager.clear_pending_check()`：对话会话被替换/终止时，丢弃未关闭的全局结果卡，避免旧回调继续推进旧对话。
+
+**Step 3: 跑测试**
+
+Expected: 新测试 PASS；`test_coc_dialogue`、`test_room_exploration_session` 等仍 PASS。
+
+**Step 4: Commit**
+
+```bash
+git add Dode/mainpanle.gd tests/test_dialogue_global_check.gd tests/run_tests.gd
+git commit -m "feat: route dialogue checks through global skill manager"
+```
+
+---
+
+## Task 8: 全局 SkillToolbar UI
 
 **Files:**
 - Create: `Dode/SkillToolbar.gd`
@@ -1159,7 +1276,7 @@ git commit -m "feat: add global skill toolbar with drag targeting"
 
 ---
 
-## Task 8: Tutorial 场景适配与数据迁移
+## Task 9: Tutorial 场景适配与数据迁移
 
 **Files:**
 - Modify: `Dode/tutorial_home.gd`
@@ -1297,7 +1414,7 @@ func _on_runner_check(skill_name: String, difficulty: String, runner) -> void:
 	SkillManager.present_check(runner, skill_name, difficulty)
 ```
 
-- `_on_result_dismissed` 不再处理 `_pending_graph_check`；如果 `ResultPopup` 仍保留，删除其连接和 `_result_popup` 相关逻辑。**技能检定必须走全局 CheckPopup。**
+- `_on_result_dismissed` 不再处理 `_pending_graph_check`；如果 `ResultPopup` 仍保留，删除其连接和 `_result_popup` 相关逻辑。**所有检定必须走全局 CheckPopup。**
 - `_on_hotspot` 开头增加：
 
 ```gdscript
@@ -1394,7 +1511,7 @@ git commit -m "feat: integrate global skill system into tutorial room"
 
 ---
 
-## Task 9: 全量回归与文档
+## Task 10: 全量回归与文档
 
 **Files:**
 - Modify: `docs/JSON_AUTHORING_GUIDE.md`
@@ -1416,6 +1533,9 @@ git commit -m "feat: integrate global skill system into tutorial room"
    - 第二次执行在第一次结束前被拒绝。
 4. 旧 `SkillPanel` 节点不存在；`_unlock_skill` 不再被调用。
 5. 场景切换时执行中的技能被取消，MP 不退还。
+6. 对话节点 `check` 和选项 `check` 都进入 `SkillManager` 的同一个全局结果卡；`mainpanle` 不再创建自己的 `CheckPopup`。
+7. 对话检定关闭后仍进入正确的 success/failure 目标，且 `GameState.check_resolved` 仍对 `RoomExplorationSession` 生效。
+8. 关闭/切换对话会话时未完成的全局结果卡会被清理，不会推进旧会话。
 
 **Step 2: 更新文档**
 
@@ -1426,6 +1546,7 @@ git commit -m "feat: integrate global skill system into tutorial room"
 - Tab/拖拽/目标/资源规则
 - “资源在角色卡里，不在 GameState.vars”
 - “技能启动后不退款”
+- “所有检定（技能、交互图、对话节点/选项）统一走 SkillManager 的全局结果卡”
 
 在 `docs/DATA_MAP.md` 更新：
 
@@ -1455,9 +1576,9 @@ git commit -m "docs: document global skill system"
 
 ---
 
-## Task 10: 验收清单（不写代码）
+## Task 11: 验收清单（不写代码）
 
-执行者在完成 Task 1–9 后逐项确认：
+执行者在完成 Task 1–10 后逐项确认：
 
 - [ ] Tab 在自由探索中打开技能栏；对话 active / wait / 场景切换 / 技能执行时无法打开。
 - [ ] Tab 关闭时技能栏收起；拖动过程中 Tab 关闭不会立即收起，松手后按 Tab 状态收起。
@@ -1467,6 +1588,8 @@ git commit -m "docs: document global skill system"
 - [ ] Runner 接受请求后 MP 只扣一次；之后失败/取消/异常/场景切换都不退。
 - [ ] 同一时间只能执行一个技能；执行期间热点点击被阻止。
 - [ ] 技能图里的检定使用全局唯一结果卡；tutorial 不再弹两套结果卡。
+- [ ] 对话节点 `check`、选项 `check`、交互图 `skill_check`、技能图 `skill_check` 全部使用同一个全局 `CheckPopup`；`mainpanle` 不再创建自己的结果卡。
+- [ ] 全局结果卡关闭后，对话检定正确进入 success/failure 目标；`GameState.check_resolved` 仍对探索/测试监听者生效。
 - [ ] 技能图可以 `show_text` / `set_flag` / `play_dialogue` / `unlock_hotspot` / `change_transition`。
 - [ ] 技能触发的对话自然结束后 runner 继续；对话被转场/结局中断时 runner 取消，不会重复 finish。
 - [ ] 场景切换时技能取消，SkillManager 不持有旧场景节点。
@@ -1480,8 +1603,9 @@ git commit -m "docs: document global skill system"
 1. **res:// 写入**：`CharacterDB.save_active()` 写 `res://Text/Characters.json` 在编辑器/开发环境可用；导出包 res:// 只读。第一版接受；如果导出后需要持久化，追加 `user://` 覆盖层，不在本计划范围。
 2. **全局单例与场景生命周期**：`SkillManager` 是 autoload，必须依赖 `register_scene_adapter` / `unregister_scene_adapter` / `clear_targets`；场景切换时取消执行并清空目标。执行者不要直接引用旧场景节点。
 3. **对话 wait 策略**：本计划按“wait 也禁止技能栏”实现；会修改 `test_tutorial_home.gd` 的旧等待断言。如果用户后续要求 wait 期间可用技能，只改 `can_open_toolbar()` 的 `is_waiting()` 判断即可。
-4. **结果卡唯一性**：技能系统使用 `SkillManager` 的全局 `CheckPopup`；tutorial 的 `ResultPopup` 从技能路径移除。热点点击交互图里的 `skill_check` 也通过 `_on_runner_check` → `SkillManager.present_check`，避免第二套。
-5. **扣费竞态**：先让 runner 接受请求，再扣资源；单人单线程下资源不会在中间变化。如果 `spend_resource` 返回 false，取消 runner 且不扣费，视为启动失败。
-6. **不退款**：任何 `terminated` 原因都不触发退款；不要添加“场景切换退款”逻辑。
-7. **目标合法性**：目标必须 kind 合法且存在 `skill_graphs[skill_id]`（或配置默认图）。不要让“所有 hotspot”都成为合法目标，否则会浪费资源。
-8. **3D**：本计划不接入 `main.tscn`。以后接入时实现新的 `SkillSceneAdapter` 和 3D 目标适配器，不要改 `SkillManager` 的核心状态机。
+4. **结果卡唯一性**：全项目只保留 `SkillManager` 的全局 `CheckPopup`。技能图、交互图 `skill_check`、对话节点 `check`、选项 `check` 全部走 `SkillManager.request_check()`；`mainpanle` 删除自己的 `_check_popup`，tutorial 的 `ResultPopup` 从所有检定路径移除。`GameState.check_resolved` 仍发出，但只给非 UI 监听者（探索会话、测试）使用。
+5. **对话检定的等待状态**：`mainpanle._awaiting_check` 必须在全局结果卡关闭回调里清掉；否则对话会卡在“结果卡等待”状态。`_clear_session_runtime()` 同时调用 `SkillManager.clear_pending_check()`，避免旧会话被全局结果卡回调推进。场景切换时 `SkillManager._on_transition_started()` 必须清掉 pending check 和结果卡。
+6. **扣费竞态**：先让 runner 接受请求，再扣资源；单人单线程下资源不会在中间变化。如果 `spend_resource` 返回 false，取消 runner 且不扣费，视为启动失败。
+7. **不退款**：任何 `terminated` 原因都不触发退款；不要添加“场景切换退款”逻辑。
+8. **目标合法性**：目标必须 kind 合法且存在 `skill_graphs[skill_id]`（或配置默认图）。不要让“所有 hotspot”都成为合法目标，否则会浪费资源。
+9. **3D**：本计划不接入 `main.tscn`。以后接入时实现新的 `SkillSceneAdapter` 和 3D 目标适配器，不要改 `SkillManager` 的核心状态机。
