@@ -31,6 +31,7 @@ const TESTS := [
 	"res://tests/test_skill_target_detector.gd",
 	"res://tests/test_skill_manager.gd",
 	"res://tests/test_dialogue_global_check.gd",
+	"res://tests/test_skill_toolbar.gd",
 	"res://tests/test_scene_interaction_panel.gd",
 	"res://tests/test_editor_router.gd",
 	"res://tests/test_scene_database.gd",

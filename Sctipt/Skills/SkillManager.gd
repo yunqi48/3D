@@ -23,6 +23,7 @@ var _current_skill := ""
 var _current_target = null
 var _paid := false
 var _check_popup = null
+var _toolbar = null
 var _pending_check: Dictionary = {}
 var _runtime_ready := false
 
@@ -55,6 +56,13 @@ func _ensure_runtime() -> void:
 	_check_popup = CheckPopupScript.new()
 	check_layer.add_child(_check_popup)
 	_check_popup.dismissed.connect(_on_check_dismissed)
+
+	var ui_layer := CanvasLayer.new()
+	ui_layer.name = "SkillUILayer"
+	ui_layer.layer = 100
+	add_child(ui_layer)
+	_toolbar = preload("res://Dode/SkillToolbar.gd").new()
+	ui_layer.add_child(_toolbar)
 
 
 # ===== 场景适配器 / 目标注册 =====
@@ -275,6 +283,8 @@ func _on_transition_started(_transition_id: String) -> void:
 	cancel_current("scene_changed")
 	clear_pending_check()
 	clear_targets()
+	if _toolbar != null and is_instance_valid(_toolbar):
+		_toolbar.hide()
 
 
 # ===== 唯一的检定入口与结果卡 =====
