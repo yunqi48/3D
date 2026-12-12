@@ -10,10 +10,10 @@
     },
     "聆听": {
       "display_name": "聆听",
-      "mode": "drag",
-      "target_kinds": ["hotspot"],
+      "mode": "instant",
+      "target_kinds": [],
       "cost": {"resource": "MP", "amount": 1},
-      "interaction": {"default_graph": ""}
+      "interaction": {"default_graph": "skill_listen_default"}
     }
   }
 }

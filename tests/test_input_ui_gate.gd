@@ -20,6 +20,19 @@ func run(t) -> void:
 	t.expect_true(InputManager.ui_open(), "闸门允许时打开")
 	t.expect(events, [true], "打开时发信号")
 
+	# Tab 按住展开 / 松开收起
+	InputManager.set_ui_open(false)
+	var press := InputEventAction.new()
+	press.action = InputManager.SHOW_CURSOR_SWITCH
+	press.pressed = true
+	InputManager._handle_cursor_toggle(press)
+	t.expect_true(InputManager.ui_open(), "按住 Tab 展开")
+	var release := InputEventAction.new()
+	release.action = InputManager.SHOW_CURSOR_SWITCH
+	release.pressed = false
+	InputManager._handle_cursor_toggle(release)
+	t.expect_false(InputManager.ui_open(), "松开 Tab 收起")
+
 	# 拖拽保持指针可见
 	InputManager.set_ui_open(false)
 	InputManager.hold_cursor("skill_drag")

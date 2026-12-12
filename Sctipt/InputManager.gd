@@ -177,6 +177,7 @@ func set_ui_open(open: bool) -> void:
 	_ui_open = open
 	ui_toggled.emit(open)
 	_update_cursor()
+	print("[InputManager] UI 指针解锁：%s" % _ui_open)
 
 
 func hold_cursor(source: String) -> void:
@@ -211,16 +212,16 @@ func _update_cursor() -> void:
 		unlock = true  # ALT 永远只做「UI 关闭时」的临时解锁，无法覆盖 TAB 的主状态
 	_apply_cursor_mode(unlock)
 
-## TAB 翻转放事件里做、显式排除 echo：按住 TAB 的系统自动重复不会反复翻转。
-## ALT+TAB 同按时 TAB 照常翻转主状态（ALT 不会干扰）。
+## TAB 采用「按住展开、松开收起」：技能栏等 HUD 跟随这个状态。
+## 显式排除 echo：按住 TAB 的系统自动重复不会反复触发。
+## ALT+TAB 同按时 TAB 照常生效（ALT 不会干扰）。
 func _handle_cursor_toggle(event: InputEvent) -> void:
 	if event.is_action_pressed(SHOW_CURSOR_SWITCH):  # allow_echo 默认 false → 只认物理按下
 		if not _ui_open and ui_open_gate.is_valid() and not bool(ui_open_gate.call()):
 			return
-		_ui_open = not _ui_open
-		ui_toggled.emit(_ui_open)
-		_update_cursor()
-		print("[InputManager] UI 指针解锁：%s" % _ui_open)
+		set_ui_open(true)
+	elif event.is_action_released(SHOW_CURSOR_SWITCH):
+		set_ui_open(false)
 
 ## 只在模式真的变化时才调用 set_mouse_mode，避免每帧重复设置
 func _apply_cursor_mode(unlock: bool) -> void:

@@ -1,5 +1,26 @@
 {
 	"version": 1,
+	"skill_graphs": {
+		"skill_listen_default": {
+			"nodes": [
+				{"id": "evt", "type": "hotspot_event", "pos": [0, 0]},
+				{"id": "check", "type": "skill_check", "pos": [260, 0], "skill": "聆听", "difficulty": "regular"},
+				{"id": "ok_text", "type": "show_text", "pos": [520, -100], "text": "你屏住呼吸，听见房间里细微的声响。"},
+				{"id": "set_msg", "type": "set_flag", "pos": [760, -100], "kind": "bool", "name": "message", "op": "set", "value": true},
+				{"id": "fail_text", "type": "show_text", "pos": [520, 100], "text": "你没有听出什么。"},
+				{"id": "ok_end", "type": "end", "pos": [980, -100]},
+				{"id": "fail_end", "type": "end", "pos": [760, 100]}
+			],
+			"edges": [
+				{"from": "evt", "from_pin": "exec", "to": "check", "to_pin": "exec"},
+				{"from": "check", "from_pin": "success", "to": "ok_text", "to_pin": "exec"},
+				{"from": "ok_text", "from_pin": "exec", "to": "set_msg", "to_pin": "exec"},
+				{"from": "set_msg", "from_pin": "exec", "to": "ok_end", "to_pin": "exec"},
+				{"from": "check", "from_pin": "failure", "to": "fail_text", "to_pin": "exec"},
+				{"from": "fail_text", "from_pin": "exec", "to": "fail_end", "to_pin": "exec"}
+			]
+		}
+	},
 	"hotspots": {
 		"window": {
 			"label": "窗户",

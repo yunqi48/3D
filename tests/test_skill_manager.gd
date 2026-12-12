@@ -58,6 +58,18 @@ func run(t) -> void:
 	t.expect(sheet.resource_value("MP"), before2, "资源不足不扣费")
 	t.expect_false(SkillManager.is_busy(), "资源不足保持空闲")
 
+	# 无效目标（没有对应技能图）：不启动、不扣费。
+	sheet.set_resource("MP", 5)
+	var invalid_target = SkillTarget.new()
+	invalid_target.id = "sofa"
+	invalid_target.kind = "hotspot"
+	invalid_target.graph_callable = func(_skill: String) -> Dictionary: return {}
+	SkillManager.set_test_target(invalid_target)
+	var before3: int = sheet.resource_value("MP")
+	t.expect_false(SkillManager.request_execute("侦查", invalid_target), "无技能图目标拒绝")
+	t.expect(sheet.resource_value("MP"), before3, "无效目标不扣费")
+	t.expect_false(SkillManager.is_busy(), "无效目标保持空闲")
+
 	SkillManager.reset_for_test()
 	CharacterDB.path = old_path
 	CharacterDB.reload_from_disk()

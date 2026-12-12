@@ -796,6 +796,16 @@ func get_skill_context() -> Dictionary:
 	}
 
 
+## 即时型技能没有目标，通过 SkillConfig.interaction.default_graph 取全局图。
+func get_skill_graph(graph_id: String) -> Dictionary:
+	var graphs = _data.get("skill_graphs", {})
+	if graphs is Dictionary:
+		var graph = graphs.get(graph_id, {})
+		if graph is Dictionary:
+			return graph
+	return {}
+
+
 func unlock_skill_hotspot(hotspot_id: String) -> void:
 	_unlock_hotspot(hotspot_id)
 
