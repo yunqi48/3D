@@ -35,7 +35,12 @@
       "luck": 45.0,
       "occupation": "作家",
       "point_formula": 0.0,
-      "skills": {},
+      "resources": {
+        "MP": 10
+      },
+      "skills": {
+        "侦查": 60.0
+      },
       "system": "coc7e"
     }
   },
