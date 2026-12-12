@@ -578,3 +578,40 @@ main.tscn (use_scene_flow = true)
 - 场景/脚本目录尚未整理（`Scene`、`Dode`、`Sctipt`、`Text` 仍是当前结构）。
 - `scene / both` 的真实 `change_scene_to_file` 未做 headless 自动化（测试注入 `scene_changer` 验证逻辑）；
   淡入淡出、过渡文字与场景重入仍需进游戏手动验收。
+
+## 12. 全局技能鉴定系统
+
+### 核心入口
+
+- `Sctipt/Skills/SkillManager.gd`（autoload，唯一实例）
+  - `request_execute(skill_id, target)`：唯一技能启动入口；扣除角色卡资源后不退款
+  - `request_check(skill, difficulty, bonus, penalty, on_resolved)`：技能图 / 交互图 / 对话节点 / 选项的**唯一检定入口**
+  - `present_check(runner, skill, difficulty)`：`InteractionRunner.skill_check` 的桥接
+  - `can_open_toolbar()` / `is_input_blocked()`：对话、等待、转场、执行期间禁止技能栏
+  - `register_scene_adapter()` / `register_target()` / `clear_targets()`：场景生命周期接口
+- `Sctipt/Skills/SkillConfig.gd`：读取 `Text/Skills.json`（`mode` / `target_kinds` / `cost` / `default_graph`）
+- `Sctipt/Skills/SkillTarget.gd` + `SkillTargetDetector.gd`：用 Callable 适配 2D/3D 目标，负责命中与高亮
+- `Sctipt/Skills/SkillExecutor.gd`：接管 `InteractionRunner` 的技能图信号，统一接线
+- `Dode/SkillToolbar.gd` + `Dode/SkillButton.gd`：顶部技能栏；按住 Tab 展开，拖动型技能用独立 DragIcon
+- `Dode/CheckPopup.gd`：全局唯一检定结果卡（由 `SkillManager` 持有）
+
+### 数据
+
+- `Text/Skills.json`：技能配置（拖动/即时、消耗资源、默认技能图）
+- 交互文件 `hotspots.<id>.skill_graphs`：拖动型技能的图
+- 交互文件顶层 `skill_graphs`：即时型技能默认图（`interaction.default_graph` 引用）
+- 角色卡 `sheet.resources`：`HP/MP/SAN/LUCK` 的运行时覆盖值；无覆盖时回退派生值/luck
+
+### 运行时约定
+
+- `CharacterDB.save_active()` 保存当前角色卡；`reload_from_disk()` 读盘
+  （不要命名成 `reload`：会与 `Script.reload()` 冲突并重置静态变量）
+- `InteractionRunner.terminated(run_id, reason)`：自然结束/取消/转场/启动失败统一通知
+- `InputManager.ui_open_gate`：Tab 展开前的许可回调；`ui_toggled` 跟随按住/松开 Tab
+- `InputManager.hold_cursor()/release_cursor()`：拖拽期间保持指针可见
+
+### 测试
+
+- `tests/test_skill_config.gd`、`test_skill_target_detector.gd`、`test_skill_manager.gd`
+- `tests/test_skill_runner.gd`、`test_dialogue_global_check.gd`、`test_skill_toolbar.gd`
+- `tests/test_skill_tutorial_integration.gd`：单例、扣费/不退款、场景切换取消、统一结果卡

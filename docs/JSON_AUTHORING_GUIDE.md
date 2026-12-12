@@ -836,52 +836,91 @@ Project（项目） → Tools（工具） → 打开剧情编辑器
 > `meta` 的字段是场景脚本（当前是 `tutorial_home.gd`）读取的，不是通用引擎字段。
 > 新场景如果用自己的脚本，需要按脚本约定补。
 
-### 6.9 热点技能解锁
+### 6.9 全局技能配置（`Text/Skills.json`）
+
+技能栏的按钮、消耗、使用方式都来自 `Text/Skills.json`，不要在场景里为技能手写固定按钮：
 
 ```json
-"drawer": {
-  "requires_skill": "侦查",
-  "initially_hidden": true,
-  "unlocked_text": "抽屉"
+{
+  "version": 1,
+  "skills": {
+	"侦查": {
+	  "display_name": "侦查",
+	  "mode": "drag",
+	  "target_kinds": ["hotspot"],
+	  "cost": {"resource": "MP", "amount": 1},
+	  "interaction": {"default_graph": ""}
+	},
+	"聆听": {
+	  "display_name": "聆听",
+	  "mode": "instant",
+	  "target_kinds": [],
+	  "cost": {"resource": "MP", "amount": 1},
+	  "interaction": {"default_graph": "skill_listen_default"}
+	}
+  }
 }
 ```
 
-当前教程场景的规则：
+| 字段 | 说明 |
+|---|---|
+| `mode` | `drag`：拖到目标上松开；`instant`：点击立即执行 |
+| `target_kinds` | 拖动型允许的目标类型（当前 `hotspot`） |
+| `cost.resource` | 从当前角色卡读取的资源（`MP` / `HP` / `SAN` / `LUCK`） |
+| `cost.amount` | 每次启动消耗 |
+| `interaction.default_graph` | 即时型技能使用的交互图 ID（在交互文件顶层 `skill_graphs` 里查） |
 
-- 玩家用「侦查」主动检定成功 → 所有 `requires_skill == "侦查"` 的热点：
-  - `initially_hidden` 的变为可见；
-  - 按钮文字改为 `unlocked_text`。
-- 「聆听」同理。
-- 交互图条件里的 `unlocked` 可读 `spot` / `listen`：
+### 6.10 热点技能图（`skill_graphs`）
 
-```json
-[["unlocked", "spot", "==", true]]
-```
-
-### 6.9.1 主动检定成功动作（`skill_success_actions`）
-
-热点可以配置“玩家主动使用对应技能并成功后”执行的动作：
+拖动型技能的图挂在热点上；即时型技能的默认图挂在交互文件顶层：
 
 ```json
-"desk": {
-  "requires_skill": "侦查",
-  "skill_success_actions": [
-	{"type": "set_flag", "kind": "bool", "name": "cola", "op": "set", "value": true}
-  ]
+"hotspots": {
+  "desk": {
+	"skill_graphs": {
+	  "侦查": {
+		"nodes": [
+		  {"id": "evt", "type": "hotspot_event"},
+		  {"id": "check", "type": "skill_check", "skill": "侦查", "difficulty": "regular"},
+		  {"id": "ok", "type": "show_text", "text": "你从杂乱的桌子上找到了可乐"},
+		  {"id": "set_cola", "type": "set_flag", "kind": "bool", "name": "cola", "op": "set", "value": true},
+		  {"id": "end", "type": "end"}
+		],
+		"edges": [
+		  {"from": "evt", "from_pin": "exec", "to": "check", "to_pin": "exec"},
+		  {"from": "check", "from_pin": "success", "to": "ok", "to_pin": "exec"},
+		  {"from": "ok", "from_pin": "exec", "to": "set_cola", "to_pin": "exec"},
+		  {"from": "set_cola", "from_pin": "exec", "to": "end", "to_pin": "exec"}
+		]
+	  }
+	}
+  }
 }
 ```
 
 规则：
 
-- **点击热点本身不会触发检定**；只有玩家在技能面板主动使用 `requires_skill` 并成功后才执行。
-- 如果成功时热点还没被点击过，动作先缓存，玩家首次点击、显示描述后再执行。
-- 支持 `show_text` / `set_flag` / `unlock_hotspot` / `play_dialogue` / `change_transition` / `leave_scene`。
-- `show_text` 在游戏里会停留约 1.2 秒再执行后续动作，确保结果文本先被看到。
-- 物品页的「主动检定成功动作」区域可以结构化追加这些动作，不需要手写 JSON。
-- 书桌示例：点击只显示“桌子上比较乱…”，主动侦查成功后先显示“你从杂乱的桌子上找到了可乐”，
-  再设置 `cola=true`，对话等待节点继续到“七夏打开了桌子上的袋子”。
+- **点击热点本身不会触发检定**；只有玩家在技能栏使用技能后才执行。
+- 技能图内部继续用现有节点：`skill_check` / `show_text` / `set_flag` / `play_dialogue` / `unlock_hotspot` / `change_transition` / `leave_scene`。
+- 检定结果由 `SkillManager` 的统一结果卡展示；关闭后按 `success` / `failure` 继续。
+- 启动技能后立即扣除角色卡资源；之后失败、取消、场景切换都**不退款**。
+- 同一时间只能执行一个技能；执行期间热点点击与技能栏都被阻止。
+- `unlocked` 条件读取剧情变量（教程场景为 `home_investigated_spot` / `home_investigated_listen`），
+  技能成功时用 `set_flag` 写入即可：
 
-### 6.10 物品页对应操作
+```json
+[["unlocked", "spot", "==", true]]
+```
+
+### 6.10.1 旧的主动检定路径已移除
+
+- 不再使用 `requires_skill` / `skill_success_actions` 驱动结果；迁移到 `skill_graphs`。
+- 不再有 tutorial 自己的技能面板与结果卡。
+- 所有检定（技能图、交互图 `skill_check`、对话节点 `check`、选项 `check`）都走
+  `SkillManager.request_check()` 的**同一张全局结果卡**。
+- 资源存在角色卡 `sheet.resources` 里，不在 `GameState.vars`。
+
+### 6.11 物品页对应操作
 
 | 想做的事 | 位置 |
 |---|---|

@@ -414,20 +414,20 @@ git commit -m "feat: add skill UI input gate and cursor hold"
 {
   "version": 1,
   "skills": {
-    "侦查": {
-      "display_name": "侦查",
-      "mode": "drag",
-      "target_kinds": ["hotspot"],
-      "cost": {"resource": "MP", "amount": 1},
-      "interaction": {"default_graph": ""}
-    },
-    "聆听": {
-      "display_name": "聆听",
-      "mode": "drag",
-      "target_kinds": ["hotspot"],
-      "cost": {"resource": "MP", "amount": 1},
-      "interaction": {"default_graph": ""}
-    }
+	"侦查": {
+	  "display_name": "侦查",
+	  "mode": "drag",
+	  "target_kinds": ["hotspot"],
+	  "cost": {"resource": "MP", "amount": 1},
+	  "interaction": {"default_graph": ""}
+	},
+	"聆听": {
+	  "display_name": "聆听",
+	  "mode": "drag",
+	  "target_kinds": ["hotspot"],
+	  "cost": {"resource": "MP", "amount": 1},
+	  "interaction": {"default_graph": ""}
+	}
   }
 }
 ```
@@ -1213,8 +1213,8 @@ git commit -m "feat: route dialogue checks through global skill manager"
   - 为每个技能生成 Button：`"侦查  25%  MP 1"`
   - 资源不足/执行中禁用
   - 点击：
-    - `instant` → `SkillManager.request_execute(skill_id, null)`
-    - `drag` → `begin_drag(skill_id)`
+	- `instant` → `SkillManager.request_execute(skill_id, null)`
+	- `drag` → `begin_drag(skill_id)`
 - `begin_drag(skill_id)`：
   - `dragging = true`
   - 创建全屏 `DragLayer`（`mouse_filter = STOP`，`z_index` 高于房间/热点，低于 Toolbar）
@@ -1239,12 +1239,12 @@ git commit -m "feat: route dialogue checks through global skill manager"
   ```gdscript
   var allowed := SkillManager.can_open_toolbar()
   if not allowed and not dragging:
-      # 对话/等待/转场：关闭 UI 状态并隐藏。
-      # 技能执行：只隐藏，保留 InputManager.ui_open，执行结束后可恢复。
-      if not SkillManager.is_busy() and InputManager.ui_open():
-          InputManager.set_ui_open(false)
-      visible = false
-      return
+	  # 对话/等待/转场：关闭 UI 状态并隐藏。
+	  # 技能执行：只隐藏，保留 InputManager.ui_open，执行结束后可恢复。
+	  if not SkillManager.is_busy() and InputManager.ui_open():
+		  InputManager.set_ui_open(false)
+	  visible = false
+	  return
   visible = (InputManager.ui_open() or dragging) and allowed
   ```
   执行期间由 `SkillManager.can_open_toolbar()` 返回 false，因此隐藏；拖动时 `dragging` 强制可见。
@@ -1435,23 +1435,23 @@ if SkillManager.is_input_blocked():
 ```json
 "skill_graphs": {
   "侦查": {
-    "nodes": [
-      {"id": "evt", "type": "hotspot_event", "pos": [0, 0]},
-      {"id": "check", "type": "skill_check", "pos": [260, 0], "skill": "侦查", "difficulty": "regular"},
-      {"id": "ok_text", "type": "show_text", "pos": [520, -100], "text": "你从杂乱的桌子上找到了可乐"},
-      {"id": "set_cola", "type": "set_flag", "pos": [760, -100], "kind": "bool", "name": "cola", "op": "set", "value": true},
-      {"id": "fail_text", "type": "show_text", "pos": [520, 100], "text": "你在桌上翻找了一会儿，没有发现可乐。"},
-      {"id": "ok_end", "type": "end", "pos": [980, -100]},
-      {"id": "fail_end", "type": "end", "pos": [760, 100]}
-    ],
-    "edges": [
-      {"from": "evt", "from_pin": "exec", "to": "check", "to_pin": "exec"},
-      {"from": "check", "from_pin": "success", "to": "ok_text", "to_pin": "exec"},
-      {"from": "ok_text", "from_pin": "exec", "to": "set_cola", "to_pin": "exec"},
-      {"from": "set_cola", "from_pin": "exec", "to": "ok_end", "to_pin": "exec"},
-      {"from": "check", "from_pin": "failure", "to": "fail_text", "to_pin": "exec"},
-      {"from": "fail_text", "from_pin": "exec", "to": "fail_end", "to_pin": "exec"}
-    ]
+	"nodes": [
+	  {"id": "evt", "type": "hotspot_event", "pos": [0, 0]},
+	  {"id": "check", "type": "skill_check", "pos": [260, 0], "skill": "侦查", "difficulty": "regular"},
+	  {"id": "ok_text", "type": "show_text", "pos": [520, -100], "text": "你从杂乱的桌子上找到了可乐"},
+	  {"id": "set_cola", "type": "set_flag", "pos": [760, -100], "kind": "bool", "name": "cola", "op": "set", "value": true},
+	  {"id": "fail_text", "type": "show_text", "pos": [520, 100], "text": "你在桌上翻找了一会儿，没有发现可乐。"},
+	  {"id": "ok_end", "type": "end", "pos": [980, -100]},
+	  {"id": "fail_end", "type": "end", "pos": [760, 100]}
+	],
+	"edges": [
+	  {"from": "evt", "from_pin": "exec", "to": "check", "to_pin": "exec"},
+	  {"from": "check", "from_pin": "success", "to": "ok_text", "to_pin": "exec"},
+	  {"from": "ok_text", "from_pin": "exec", "to": "set_cola", "to_pin": "exec"},
+	  {"from": "set_cola", "from_pin": "exec", "to": "ok_end", "to_pin": "exec"},
+	  {"from": "check", "from_pin": "failure", "to": "fail_text", "to_pin": "exec"},
+	  {"from": "fail_text", "from_pin": "exec", "to": "fail_end", "to_pin": "exec"}
+	]
   }
 }
 ```
@@ -1463,23 +1463,23 @@ if SkillManager.is_input_blocked():
 ```json
 "skill_graphs": {
   "聆听": {
-    "nodes": [
-      {"id": "evt", "type": "hotspot_event", "pos": [0, 0]},
-      {"id": "check", "type": "skill_check", "pos": [260, 0], "skill": "聆听", "difficulty": "regular"},
-      {"id": "ok_text", "type": "show_text", "pos": [520, -100], "text": "你听见答录机里磁带转动的声音。"},
-      {"id": "set_msg", "type": "set_flag", "pos": [760, -100], "kind": "bool", "name": "message", "op": "set", "value": true},
-      {"id": "fail_text", "type": "show_text", "pos": [520, 100], "text": "你没有听出什么。"},
-      {"id": "ok_end", "type": "end", "pos": [980, -100]},
-      {"id": "fail_end", "type": "end", "pos": [760, 100]}
-    ],
-    "edges": [
-      {"from": "evt", "from_pin": "exec", "to": "check", "to_pin": "exec"},
-      {"from": "check", "from_pin": "success", "to": "ok_text", "to_pin": "exec"},
-      {"from": "ok_text", "from_pin": "exec", "to": "set_msg", "to_pin": "exec"},
-      {"from": "set_msg", "from_pin": "exec", "to": "ok_end", "to_pin": "exec"},
-      {"from": "check", "from_pin": "failure", "to": "fail_text", "to_pin": "exec"},
-      {"from": "fail_text", "from_pin": "exec", "to": "fail_end", "to_pin": "exec"}
-    ]
+	"nodes": [
+	  {"id": "evt", "type": "hotspot_event", "pos": [0, 0]},
+	  {"id": "check", "type": "skill_check", "pos": [260, 0], "skill": "聆听", "difficulty": "regular"},
+	  {"id": "ok_text", "type": "show_text", "pos": [520, -100], "text": "你听见答录机里磁带转动的声音。"},
+	  {"id": "set_msg", "type": "set_flag", "pos": [760, -100], "kind": "bool", "name": "message", "op": "set", "value": true},
+	  {"id": "fail_text", "type": "show_text", "pos": [520, 100], "text": "你没有听出什么。"},
+	  {"id": "ok_end", "type": "end", "pos": [980, -100]},
+	  {"id": "fail_end", "type": "end", "pos": [760, 100]}
+	],
+	"edges": [
+	  {"from": "evt", "from_pin": "exec", "to": "check", "to_pin": "exec"},
+	  {"from": "check", "from_pin": "success", "to": "ok_text", "to_pin": "exec"},
+	  {"from": "ok_text", "from_pin": "exec", "to": "set_msg", "to_pin": "exec"},
+	  {"from": "set_msg", "from_pin": "exec", "to": "ok_end", "to_pin": "exec"},
+	  {"from": "check", "from_pin": "failure", "to": "fail_text", "to_pin": "exec"},
+	  {"from": "fail_text", "from_pin": "exec", "to": "fail_end", "to_pin": "exec"}
+	]
   }
 }
 ```
