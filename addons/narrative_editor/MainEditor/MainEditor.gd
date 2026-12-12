@@ -91,12 +91,5 @@ func _build_router() -> void:
 
 ## 工具场景需要可见鼠标；进入游戏时 InputManager 会每帧捕获指针，这里接管。
 func _prepare_tool_input() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	var input_manager := get_node_or_null("/root/InputManager")
-	if input_manager != null:
-		# 工具场景完全停用游戏输入；只关 _process 不够，_input 仍会处理 TAB/鼠标。
-		input_manager.set_process(false)
-		input_manager.set_process_input(false)
-		input_manager.set_process_unhandled_input(false)
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	if is_inside_tree():
+		NarrativeEditorInput.prepare(get_tree())

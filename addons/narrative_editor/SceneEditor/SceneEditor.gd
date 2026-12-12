@@ -13,6 +13,7 @@ const INSPECTOR_SCRIPT := preload("res://addons/narrative_editor/SceneEditor/Sce
 const VALIDATOR_SCRIPT := preload("res://addons/narrative_editor/Core/SceneValidator.gd")
 const MIGRATION := preload("res://addons/narrative_editor/Core/MigrationService.gd")
 const LOG := preload("res://addons/narrative_editor/Core/EditorLog.gd")
+const SKILL_EDITOR_SCRIPT := preload("res://addons/narrative_editor/SkillEditor/SkillEditor.gd")
 const MAIN_EDITOR_SCENE := "res://addons/narrative_editor/MainEditor/MainEditor.tscn"
 
 var db
@@ -33,9 +34,13 @@ var _selecting := false
 var _last_click_index := -1
 var _last_click_ms := 0
 var _last_open_ms := 0
+var _skill_editor = null
 
 
 func _ready() -> void:
+	# 独立运行 SceneEditor.tscn（F6）时也要有鼠标指针。
+	if is_inside_tree():
+		NarrativeEditorInput.prepare(get_tree())
 	build()
 
 
@@ -82,6 +87,7 @@ func _build_ui() -> void:
 	_add_toolbar_button(toolbar, "删除场景", _on_delete_scene)
 	_add_toolbar_button(toolbar, "导入缺失场景", _on_import_missing)
 	_add_toolbar_button(toolbar, "校验", _on_validate)
+	_add_toolbar_button(toolbar, "技能配置", _on_open_skill_editor)
 	_add_toolbar_button(toolbar, "迁移检查", _on_migration_check)
 	_add_toolbar_button(toolbar, "执行迁移", _on_migration_apply)
 	_add_toolbar_button(toolbar, "保存", _on_save)
@@ -535,6 +541,19 @@ func _show_migration_report(report: Dictionary, applied: bool) -> void:
 			var scene_id := str(item.get("scene_id", ""))
 			var index := _error_list.add_item("%s | %s | %s" % [level_text, scene_id, str(item.get("message", ""))])
 			_error_list.set_item_metadata(index, scene_id)
+
+
+func _on_open_skill_editor() -> void:
+	if _skill_editor != null and is_instance_valid(_skill_editor):
+		_skill_editor.move_to_front()
+		return
+	_skill_editor = SKILL_EDITOR_SCRIPT.new()
+	_skill_editor.name = "SkillEditor"
+	add_child(_skill_editor)
+	if not _skill_editor.is_inside_tree():
+		_skill_editor._ready()
+	_skill_editor.closed.connect(func() -> void:
+		_skill_editor = null)
 
 
 func _on_validate() -> void:
