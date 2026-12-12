@@ -44,6 +44,7 @@ const TESTS := [
 	"res://tests/test_state_selector.gd",
 	"res://tests/test_condition_editor.gd",
 	"res://tests/test_game_state.gd",
+	"res://tests/test_input_ui_gate.gd",
 	"res://tests/test_validation_service.gd",
 	"res://tests/test_migration_service.gd",
 	"res://tests/test_scene_director.gd",

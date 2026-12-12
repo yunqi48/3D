@@ -63,7 +63,7 @@ func set_state_variables(list: Array) -> void:
 
 
 func _ready() -> void:
-	CharacterDB.reload()
+	CharacterDB.reload_from_disk()
 	# 工具场景不需要 FPS 的指针捕获：InputManager 是 autoload，会在 _ready 里
 	# 把鼠标设成 CAPTURED，并在 _process 里每帧重新捕获。这里接管指针控制。
 	var input_manager := get_node_or_null("/root/InputManager")
@@ -1875,7 +1875,7 @@ func _on_auto_layout() -> void:
 
 ## 角色编辑器保存后，回到这里点一下刷新：pid 下拉和节点标题颜色立即更新
 func _on_reload_characters() -> void:
-	CharacterDB.reload()
+	CharacterDB.reload_from_disk()
 	_rebuild_keep_selection()
 	status.text = "角色表已刷新（%d 个角色）" % CharacterDB.all().size()
 

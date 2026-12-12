@@ -34,7 +34,7 @@ func _ready() -> void:
 		input_manager.set_process(false)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
-	CharacterDB.reload()
+	CharacterDB.reload_from_disk()
 	characters = CharacterDB.all().duplicate(true)
 	_build_ui()
 	_refresh_list(0)
@@ -341,7 +341,7 @@ func _on_reload() -> void:
 
 
 func _do_reload() -> void:
-	CharacterDB.reload()
+	CharacterDB.reload_from_disk()
 	characters = CharacterDB.all().duplicate(true)
 	dirty = false
 	_refresh_list(0)

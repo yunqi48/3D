@@ -15,7 +15,7 @@ func _ready() -> void:
 	error_list = get_node("%ErrorList") as ItemList
 	status = get_node("%Status") as Label
 
-	CharacterDB.reload()
+	CharacterDB.reload_from_disk()
 	graph = DialogueGraph.empty()
 	graph_edit.minimap_enabled = MINIMAP
 	graph_edit.connection_request.connect(_on_connection_request)

@@ -16,7 +16,9 @@ static var _cache: Array = []
 static var _loaded := false
 
 
-static func reload() -> void:
+## 从 path 重新读取角色表。
+## 注意：不要命名为 reload——会与 Script.reload() 冲突，导致脚本被重新编译、静态变量重置。
+static func reload_from_disk() -> void:
 	var data = JsonHelper.read_json_file(path)
 	_cache = data if data is Array else []
 	_loaded = true
@@ -24,7 +26,7 @@ static func reload() -> void:
 
 static func all() -> Array:
 	if not _loaded:
-		reload()
+		reload_from_disk()
 	return _cache
 
 

@@ -16,14 +16,14 @@ func run(t) -> void:
 			"is_player": true,
 			"sheet": {
 				"age": 30,
-				"characteristics": {"STR": 60, "CON": 60, "SIZ": 55, "DEX": 75, "POW": 60, "EDU": 55},
+				"characteristics": {"STR": 60, "CON": 60, "SIZ": 55, "DEX": 75, "APP": 50, "INT": 50, "POW": 60, "EDU": 55},
 				"luck": 45,
 				"skills": {},
 				"credit_rating": 15,
 			},
 		},
 	])
-	CharacterDB.reload()
+	CharacterDB.reload_from_disk()
 	var sheet = CharacterDB.active_sheet()
 	t.expect_true(sheet != null, "读取玩家角色卡")
 	t.expect(sheet.resource_value("MP"), 12, "MP 回退到派生值")
@@ -36,10 +36,10 @@ func run(t) -> void:
 	sheet.set_resource("MP", 7)
 	t.expect(sheet.resource_value("MP"), 7, "set_resource 写入覆盖值")
 	t.expect_true(CharacterDB.save_active(), "保存当前角色卡")
-	CharacterDB.reload()
+	CharacterDB.reload_from_disk()
 	sheet = CharacterDB.active_sheet()
 	t.expect(sheet.resource_value("MP"), 7, "保存后重新读取保留资源值")
 
 	CharacterDB.path = old_path
-	CharacterDB.reload()
+	CharacterDB.reload_from_disk()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PATH))
