@@ -10,12 +10,14 @@ const SheetScript = preload("res://Sctipt/CoC/CharacterSheet.gd")
 const PATH := "res://Text/Characters.json"
 const DEFAULT_COLOR := Color("9aa0a6")
 
+## 数据文件路径；测试里可替换成 user:// 临时文件。
+static var path := PATH
 static var _cache: Array = []
 static var _loaded := false
 
 
 static func reload() -> void:
-	var data = JsonHelper.read_json_file(PATH)
+	var data = JsonHelper.read_json_file(path)
 	_cache = data if data is Array else []
 	_loaded = true
 
@@ -84,11 +86,16 @@ static func save_all(items: Array) -> bool:
 				return false
 	if player_count > 1:
 		return false
-	if not JsonHelper.save_json_file(PATH, items):
+	if not JsonHelper.save_json_file(path, items):
 		return false
 	_cache = items.duplicate(true)
 	_loaded = true
 	return true
+
+
+## 保存当前缓存的角色表（用于运行时改动角色卡资源）。
+static func save_active() -> bool:
+	return save_all(_cache)
 
 
 static func next_pid(items: Array) -> int:

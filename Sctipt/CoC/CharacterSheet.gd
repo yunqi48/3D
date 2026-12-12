@@ -51,6 +51,44 @@ func derived() -> Dictionary:
 	return Rules.derived(characteristics(), int(sheet().get("age", 30)))
 
 
+## 角色卡运行时资源：优先 resources 里的覆盖值，其次派生值/luck。
+func resources() -> Dictionary:
+	if not (data.get("sheet") is Dictionary):
+		data["sheet"] = {}
+	var s: Dictionary = data["sheet"]
+	if not (s.get("resources") is Dictionary):
+		s["resources"] = {}
+	return s["resources"]
+
+
+func resource_value(name: String) -> int:
+	var res := resources()
+	if res.has(name):
+		return int(res[name])
+	match name:
+		"HP", "MP", "SAN":
+			return int(derived().get(name, 0))
+		"LUCK":
+			return luck()
+		_:
+			return 0
+
+
+func set_resource(name: String, value: int) -> void:
+	resources()[name] = maxi(0, value)
+	GameState.notify_sheet_changed()
+
+
+func spend_resource(name: String, amount: int) -> bool:
+	if amount <= 0:
+		return true
+	var current := resource_value(name)
+	if current < amount:
+		return false
+	set_resource(name, current - amount)
+	return true
+
+
 func validate() -> Array:
 	var errors: Array = []
 	for k in ["STR", "CON", "SIZ", "DEX", "APP", "INT", "POW", "EDU"]:

@@ -10,6 +10,7 @@ const TESTS := [
 	"res://tests/test_coc_dice.gd",
 	"res://tests/test_coc_rules.gd",
 	"res://tests/test_coc_sheet.gd",
+	"res://tests/test_character_resources.gd",
 	"res://tests/test_coc_creation.gd",
 	"res://tests/test_coc_dialogue.gd",
 	"res://tests/test_dialogue_wait.gd",
