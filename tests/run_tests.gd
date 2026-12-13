@@ -63,12 +63,18 @@ const TESTS := [
 	"res://tests/test_transition_trigger.gd",
 	"res://tests/test_transition_compat.gd",
 	"res://tests/test_data_contracts.gd",
+	"res://tests/test_character_overlay.gd",
 ]
 
 var _checks := 0
 var _failures := 0
 
 func _initialize() -> void:
+	# 用 load() 延迟到运行时：--script 模式下主脚本会在 autoload 注册前编译，
+	# 直接写 CharacterDB.override_enabled 会让 CharacterSheet 的 GameState 引用解析失败。
+	var character_db = load("res://Sctipt/CharacterDB.gd")
+	if character_db != null:
+		character_db.override_enabled = false
 	for path in TESTS:
 		var script: GDScript = load(path)
 		if script == null or not script.can_instantiate():
