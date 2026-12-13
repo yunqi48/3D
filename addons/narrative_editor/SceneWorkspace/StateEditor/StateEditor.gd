@@ -1,8 +1,7 @@
 class_name NarrativeStateEditor
 extends Control
 
-## 第二层「状态」标签页：变量定义、默认值、全局/场景作用域、引用分析、类型校验。
-## state_tables（条件 -> 文本）仍留在「物品」标签页编辑，本页只做变量定义与引用。
+## 状态页只管理变量定义；交互图的展示表（state_tables）仍在「物品」页维护。
 
 signal request_interaction_tab
 signal history_changed

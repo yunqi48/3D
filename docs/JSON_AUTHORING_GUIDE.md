@@ -801,7 +801,9 @@ Project（项目） → Tools（工具） → 打开剧情编辑器
 
 - 从上到下匹配，第一条成立即返回。
 - `default` 行可以是 `{"default": "文本"}` 或 `{"default": true, "text": "文本"}`。
-- 状态表属于交互文件，不在 `Text/States/`。
+- `state_tables` 属于**交互文件**，是交互图节点的展示表，不在 `Text/States/`。
+- `Text/States/*.json` 只拥有**变量定义**；不要把展示表写进状态文件。
+- 当前真实数据没有 `state_tables`；编辑器仍保留该能力，供图模式热点使用。
 
 ### 6.8 `meta` — 场景脚本配置
 

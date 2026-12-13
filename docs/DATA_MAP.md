@@ -222,6 +222,12 @@ __start__ → accidental_home → Accidental → __end__
 - 只补齐 `GameState.vars` 里还不存在的变量，不覆盖已有运行值；
 - 因此重复进入场景不会重置剧情进度。
 
+### state_tables 归属
+
+- `Text/States/*.json` 只拥有**变量定义**。
+- 交互文件里的 `state_tables` 是**交互图节点的展示表**，不迁移到 `Text/States/`。
+- 当前真实数据没有 `state_tables`；编辑器仍保留该能力，供图模式热点使用。
+
 ## 5. 对话 JSON
 
 对话文件都是数组，每条包含 `Scene`、`DialogueName`、`content`、`links`、`choices`、`set`、`if`、`check`、`wait`、`explore`、`transition`、`ending` 等字段。
