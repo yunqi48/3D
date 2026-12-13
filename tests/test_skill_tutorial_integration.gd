@@ -6,6 +6,7 @@ extends RefCounted
 const SCENE := "res://Scene/tutorial_home.tscn"
 const TEMP_CHARS := "user://skill_integration_chars.json"
 const TEMP_DIALOGUE := "user://skill_integration_dialogue.json"
+const TEMP_SKILLS := "user://skill_integration_skills.json"
 const FLAGS := [
 	"cola", "home_investigated_spot", "home_investigated_listen",
 	"message", "home_found_keys", "home_heard_message", "coat_first_click",
@@ -22,6 +23,29 @@ func run(t) -> void:
 			instances += 1
 	t.expect(instances, 1, "SkillManager 只有一个 autoload 实例")
 	t.expect(root.get_node_or_null("SkillManager"), SkillManager, "全局单例可访问")
+
+	var old_skills_path := SkillConfig.path
+	SkillConfig.path = TEMP_SKILLS
+	JsonHelper.save_json_file(TEMP_SKILLS, {
+		"version": 1,
+		"skills": {
+			"侦查": {
+				"display_name": "侦查",
+				"mode": "drag",
+				"target_kinds": ["hotspot"],
+				"cost": {"resource": "MP", "amount": 1},
+				"interaction": {"default_graph": ""},
+			},
+			"聆听": {
+				"display_name": "聆听",
+				"mode": "instant",
+				"target_kinds": [],
+				"cost": {"resource": "MP", "amount": 1},
+				"interaction": {"default_graph": "skill_listen_default"},
+			},
+		},
+	})
+	SkillConfig.reload_from_disk()
 
 	var old_path := CharacterDB.path
 	CharacterDB.path = TEMP_CHARS
@@ -132,7 +156,10 @@ func run(t) -> void:
 	SkillManager.reset_for_test()
 	CharacterDB.path = old_path
 	CharacterDB.reload_from_disk()
+	SkillConfig.path = old_skills_path
+	SkillConfig.reload_from_disk()
 	for key in FLAGS:
 		GameState.vars.erase(key)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_CHARS))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_DIALOGUE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_SKILLS))

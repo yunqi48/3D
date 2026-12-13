@@ -2,8 +2,26 @@ extends RefCounted
 
 ## SkillManager：单例状态机、资源扣除时机、无退款、互斥。
 
+const TEMP_SKILLS := "user://skill_manager_skills_test.json"
+
 
 func run(t) -> void:
+	var old_skills_path := SkillConfig.path
+	SkillConfig.path = TEMP_SKILLS
+	JsonHelper.save_json_file(TEMP_SKILLS, {
+		"version": 1,
+		"skills": {
+			"侦查": {
+				"display_name": "侦查",
+				"mode": "drag",
+				"target_kinds": ["hotspot"],
+				"cost": {"resource": "MP", "amount": 1},
+				"interaction": {"default_graph": ""},
+			},
+		},
+	})
+	SkillConfig.reload_from_disk()
+
 	var old_path := CharacterDB.path
 	CharacterDB.path = "user://skill_manager_characters_test.json"
 	JsonHelper.save_json_file(CharacterDB.path, [
@@ -73,7 +91,10 @@ func run(t) -> void:
 	SkillManager.reset_for_test()
 	CharacterDB.path = old_path
 	CharacterDB.reload_from_disk()
+	SkillConfig.path = old_skills_path
+	SkillConfig.reload_from_disk()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://skill_manager_characters_test.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_SKILLS))
 
 
 class _FakeAdapter:

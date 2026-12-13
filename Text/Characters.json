@@ -3,7 +3,7 @@
     "avatar": "",
     "color": "#ffffff",
     "name": "",
-    "pid": 1
+    "pid": 1.0
   },
   {
     "avatar": "",
@@ -36,7 +36,8 @@
       "occupation": "作家",
       "point_formula": 0.0,
       "resources": {
-        "MP": 10
+        "HP": 12,
+        "MP": 12
       },
       "skills": {
         "侦查": 60.0

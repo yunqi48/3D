@@ -97,7 +97,7 @@ func run(t) -> void:
 	t.expect_false(real_panel.is_active(), "真实探索开始时没有对话")
 	GameState.apply_effects([["bool", "cola", "set", true]])
 	t.expect(real_panel.dialogues[real_panel.get("current_index")].get("dialogue_name"),
-		"accidental_home.008", "找到可乐后立即进入可乐剧情")
+		"accidental_home.023", "找到可乐后立即进入可乐剧情")
 	real_panel.stop_dialogue()
 	t.expect(real_session.state, EXPLORING, "真实探索对话结束后继续探索")
 	real_room.free()
@@ -137,7 +137,7 @@ func run(t) -> void:
 	t.expect_true(SkillManager.has_pending_check(), "侦查检定进入全局结果卡")
 	SkillManager.force_resolve_check_for_test(true)
 	t.expect(skill_panel.dialogues[skill_panel.get("current_index")].get("dialogue_name"),
-		"accidental_home.008", "侦查成功后立即弹出可乐剧情")
+		"accidental_home.023", "侦查成功后立即弹出可乐剧情")
 	skill_room.free()
 	SkillManager.reset_for_test()
 	CharacterDB.path = old_char_path

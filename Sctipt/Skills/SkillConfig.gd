@@ -6,13 +6,16 @@ extends RefCounted
 
 const PATH := "res://Text/Skills.json"
 
+## 读取路径。测试可替换，运行时保持默认。
+static var path := PATH
+
 static var _cache: Dictionary = {}
 static var _loaded := false
 
 
 ## 注意：不要命名为 reload——会与 Script.reload() 冲突。
 static func reload_from_disk() -> bool:
-	var raw = JsonHelper.read_json_file(PATH)
+	var raw = JsonHelper.read_json_file(path)
 	if not (raw is Dictionary):
 		_cache = {}
 		_loaded = true

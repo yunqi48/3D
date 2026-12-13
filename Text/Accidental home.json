@@ -94,7 +94,7 @@
 		"content": "",
 		"links": "accidental_home.008",
 		"_editor": {
-			"pos": [3000, 0]
+			"pos": [3000, -20]
 		},
 		"explore": {
 			"prompt": "自由调查房间。找到线索后会立即继续剧情。",
@@ -104,7 +104,7 @@
 					"id": "cola",
 					"label": "喝掉可乐",
 					"if": [["bool", "cola", "==", true]],
-					"links": "accidental_home.008"
+					"links": "accidental_home.023"
 				},
 				{
 					"id": "gun",
@@ -132,7 +132,7 @@
 		"content": "七夏打开了桌子上的袋子",
 		"links": "accidental_home.009",
 		"_editor": {
-			"pos": [3660, 20]
+			"pos": [3940, 20]
 		}
 	},
 	{
@@ -146,21 +146,21 @@
 		"content": "里面有几瓶可乐",
 		"links": "accidental_home.014",
 		"_editor": {
-			"pos": [4020, 20]
+			"pos": [4300, 20]
 		}
 	},
 	{
 		"Scene": "accidental_home",
 		"DialogueName": "accidental_home.010",
 		"attributes": {
-			"name": "叙述者",
+			"name": "旁白",
 			"pid": 1,
 			"avatar": ""
 		},
 		"content": "这是你很久之前买的枪",
 		"links": "accidental_home.018",
 		"_editor": {
-			"pos": [3660, 240]
+			"pos": [3560, 240]
 		}
 	},
 	{
@@ -174,7 +174,7 @@
 		"content": "有人给我留言了",
 		"links": "accidental_home.019",
 		"_editor": {
-			"pos": [3660, 460]
+			"pos": [3560, 460]
 		}
 	},
 	{
@@ -213,7 +213,7 @@
 		"content": "七夏用手指捏住瓶口，食指一扣，熟练的打开了汽水",
 		"links": "accidental_home.015",
 		"_editor": {
-			"pos": [4400, 20]
+			"pos": [4680, 20]
 		}
 	},
 	{
@@ -227,7 +227,7 @@
 		"content": "嗝~",
 		"links": "accidental_home.016",
 		"_editor": {
-			"pos": [4800, 20]
+			"pos": [5080, 20]
 		}
 	},
 	{
@@ -241,7 +241,7 @@
 		"content": "爽啊",
 		"links": "accidental_home.017",
 		"_editor": {
-			"pos": [5200, 20]
+			"pos": [5480, 20]
 		}
 	},
 	{
@@ -251,10 +251,10 @@
 			"name": "",
 			"pid": 1
 		},
-		"content": "痛饮可乐时，七夏余光瞥见似乎座机上有红灯闪烁",
+		"content": "痛饮可乐时，七夏余光瞥见座机上有红灯闪烁",
 		"links": "accidental_home.020",
 		"_editor": {
-			"pos": [5600, 20]
+			"pos": [5860, 20]
 		}
 	},
 	{
@@ -265,9 +265,9 @@
 			"pid": 1
 		},
 		"content": "但是多亏了你经常保养，现在看上去就像是新的一样",
-		"links": null,
+		"links": "accidental_home.024",
 		"_editor": {
-			"pos": [4020, 240]
+			"pos": [3920, 240]
 		}
 	},
 	{
@@ -280,7 +280,7 @@
 		"content": "七夏自言自语",
 		"links": "accidental_home.021",
 		"_editor": {
-			"pos": [4020, 460]
+			"pos": [3920, 460]
 		}
 	},
 	{
@@ -293,7 +293,7 @@
 		"content": "七夏开始摆弄起座机来",
 		"links": null,
 		"_editor": {
-			"pos": [5960, 20]
+			"pos": [6220, 20]
 		}
 	},
 	{
@@ -306,7 +306,7 @@
 		"content": "奇怪？这个点是是谁啊",
 		"links": "accidental_home.022",
 		"_editor": {
-			"pos": [4400, 460]
+			"pos": [4300, 460]
 		}
 	},
 	{
@@ -319,7 +319,49 @@
 		"content": "",
 		"links": null,
 		"_editor": {
-			"pos": [4760, 460]
+			"pos": [4660, 460]
+		}
+	},
+	{
+		"Scene": "accidental_home",
+		"DialogueName": "accidental_home.023",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2,
+			"avatar": ""
+		},
+		"content": "七夏一打眼就在桌子上看见了昨天买东西的袋子\n",
+		"links": "accidental_home.008",
+		"_editor": {
+			"pos": [3560, 20]
+		}
+	},
+	{
+		"Scene": "accidental_home",
+		"DialogueName": "accidental_home.024",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2,
+			"avatar": ""
+		},
+		"content": "这把枪我有印象\n",
+		"links": "accidental_home.025",
+		"_editor": {
+			"pos": [4300, 240]
+		}
+	},
+	{
+		"Scene": "accidental_home",
+		"DialogueName": "accidental_home.025",
+		"attributes": {
+			"name": "七夏",
+			"pid": 2,
+			"avatar": ""
+		},
+		"content": "花了我200美元",
+		"links": null,
+		"_editor": {
+			"pos": [4700, 240]
 		}
 	}
 ]

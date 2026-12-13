@@ -181,7 +181,7 @@ func _test_real_interaction_references(t) -> void:
 func _test_scene_director_compat(t) -> void:
 	var director = DIRECTOR.new()
 	t.expect_true(director.load_scenes("res://Text/Scenes.json"), "SceneDirector 读取真实场景")
-	t.expect(director.scene_count(), 3, "真实场景数量")
+	t.expect(director.scene_count(), 2, "真实场景数量")
 	t.expect(director.call("_pick_transition", "__start__"), "accidental_home", "开始节点转场")
 	t.expect(director.call("_pick_transition", "accidental_home"), "Accidental", "教程出口转场")
 

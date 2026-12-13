@@ -157,8 +157,8 @@ func _reload_interactions_if_changed() -> void:
 		return
 	_apply_interactions()
 	_refresh_objective(
-		bool(GameState.vars.get("home_found_keys", false)),
-		bool(GameState.vars.get("home_heard_message", false)))
+		bool(GameState.vars.get("home_key", false)),
+		bool(GameState.vars.get("message", false)))
 
 
 func _apply_interactions() -> void:
@@ -285,8 +285,8 @@ func _on_hotspot(id: String) -> void:
 	_active_label = button.text
 	_seen[id] = true
 	Debug.narrative("hotspot", "click %s (%s)" % [id, button.text])
-	_last_found_keys = bool(GameState.vars.get("home_found_keys", false))
-	_last_heard_message = bool(GameState.vars.get("home_heard_message", false))
+	_last_found_keys = bool(GameState.vars.get("home_key", false))
+	_last_heard_message = bool(GameState.vars.get("message", false))
 	_set_lock("runner", true)
 	_graph_running = true
 	var runner = _make_runner()
@@ -380,8 +380,8 @@ func _on_runner_finished(runner) -> void:
 	_graph_running = false
 	_set_lock("runner", false)
 	if not _transitioning:
-		var found := bool(GameState.vars.get("home_found_keys", false))
-		var heard := bool(GameState.vars.get("home_heard_message", false))
+		var found := bool(GameState.vars.get("home_key", false))
+		var heard := bool(GameState.vars.get("message", false))
 		if found != _last_found_keys and found:
 			_tip("已获得：车钥匙。")
 		if heard != _last_heard_message and heard:

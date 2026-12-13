@@ -4,9 +4,33 @@ extends RefCounted
 
 const ToolbarScript := preload("res://Dode/SkillToolbar.gd")
 const TEMP_CHARS := "user://skill_toolbar_chars.json"
+const TEMP_SKILLS := "user://skill_toolbar_skills.json"
 
 
 func run(t) -> void:
+	var old_skills_path := SkillConfig.path
+	SkillConfig.path = TEMP_SKILLS
+	JsonHelper.save_json_file(TEMP_SKILLS, {
+		"version": 1,
+		"skills": {
+			"侦查": {
+				"display_name": "侦查",
+				"mode": "drag",
+				"target_kinds": ["hotspot"],
+				"cost": {"resource": "MP", "amount": 1},
+				"interaction": {"default_graph": ""},
+			},
+			"聆听": {
+				"display_name": "聆听",
+				"mode": "instant",
+				"target_kinds": [],
+				"cost": {"resource": "MP", "amount": 1},
+				"interaction": {"default_graph": "skill_listen_default"},
+			},
+		},
+	})
+	SkillConfig.reload_from_disk()
+
 	var old_path := CharacterDB.path
 	CharacterDB.path = TEMP_CHARS
 	JsonHelper.save_json_file(TEMP_CHARS, [
@@ -119,7 +143,10 @@ func run(t) -> void:
 	InputManager.set_ui_open(false)
 	CharacterDB.path = old_path
 	CharacterDB.reload_from_disk()
+	SkillConfig.path = old_skills_path
+	SkillConfig.reload_from_disk()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_CHARS))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_SKILLS))
 
 
 class _Adapter:

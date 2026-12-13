@@ -75,7 +75,7 @@ Windows 示例（把路径换成自己的 Godot 可执行文件）：
   --headless --path . --script res://tests/run_tests.gd
 ```
 
-当前基线：`checks=1105 failures=0`，`ALL TESTS PASSED`。
+当前基线：`checks=1108 failures=0`，`ALL TESTS PASSED`。
 
 测试位于 `tests/`，入口是 `tests/run_tests.gd`；新增测试需要加入它的 `TESTS` 数组。
 

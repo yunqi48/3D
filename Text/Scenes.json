@@ -16,19 +16,6 @@
 	},
 	"scenes": [
 		{
-			"scene_id": "Bunker",
-			"name": "Bunker",
-			"path": "",
-			"entry_dialogue_id": "Bunker.001",
-			"files": {
-				"dialogue": "res://Text/Text.json",
-				"interactions": "",
-				"states": "res://Text/States/Bunker.json"
-			},
-			"pos": [20, -200],
-			"notes": ""
-		},
-		{
 			"scene_id": "Accidental",
 			"name": "Accidental",
 			"path": "",

@@ -44,9 +44,11 @@ Text/
 
 | scene_id | dialogue | interactions | states |
 |---|---|---|---|
-| `Bunker` | `res://Text/Text.json` | 空 | `res://Text/States/Bunker.json` |
 | `Accidental` | `res://Text/Accidental discharge of firearms.json` | 空 | `res://Text/States/Accidental.json` |
 | `accidental_home` | `res://Text/Accidental home.json` | `res://Text/tutorial_home_interactions.json` | `res://Text/States/accidental_home.json` |
+
+`Bunker` 已从场景索引移除；`Text/Text.json` 与 `Text/States/Bunker.json` 仍保留，
+仅作为 `Main.gd` 在 `use_scene_flow = false` 时的旧入口数据。
 
 当前转场：
 
@@ -386,9 +388,6 @@ __start__ → accidental_home → Accidental → __end__
 
 ```
 Scenes.json
-├─ Bunker
-│   ├─ dialogue → Text/Text.json
-│   └─ states   → Text/States/Bunker.json
 ├─ Accidental
 │   ├─ dialogue → Text/Accidental discharge of firearms.json
 │   └─ states   → Text/States/Accidental.json

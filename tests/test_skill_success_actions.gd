@@ -8,11 +8,28 @@ extends RefCounted
 const FIXTURE := "res://tests/fixtures/tutorial_home_interactions.json"
 const TEMP := "user://skill_graphs_tutorial_test.json"
 const TEMP_CHARS := "user://skill_graphs_chars.json"
+const TEMP_SKILLS := "user://skill_graphs_skills.json"
 const SCENE := "res://Scene/tutorial_home.tscn"
 const VAR := "test_skill_cola"
 
 
 func run(t) -> void:
+	var old_skills_path := SkillConfig.path
+	SkillConfig.path = TEMP_SKILLS
+	JsonHelper.save_json_file(TEMP_SKILLS, {
+		"version": 1,
+		"skills": {
+			"侦查": {
+				"display_name": "侦查",
+				"mode": "drag",
+				"target_kinds": ["hotspot"],
+				"cost": {"resource": "MP", "amount": 1},
+				"interaction": {"default_graph": ""},
+			},
+		},
+	})
+	SkillConfig.reload_from_disk()
+
 	var data: Dictionary = JsonHelper.read_json_file(FIXTURE)
 	t.expect_true(not data.is_empty(), "读取交互夹具")
 	if data.is_empty():
@@ -99,6 +116,9 @@ func run(t) -> void:
 	SkillManager.reset_for_test()
 	CharacterDB.path = old_path
 	CharacterDB.reload_from_disk()
+	SkillConfig.path = old_skills_path
+	SkillConfig.reload_from_disk()
 	GameState.vars.erase(VAR)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_CHARS))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_SKILLS))
