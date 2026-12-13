@@ -181,7 +181,7 @@ __start__ → accidental_home → Accidental → __end__
 
 - 真实数据统一由物件状态驱动点击流程；`mode: "object"` 的热点不再携带 `graph`，
   交互文件顶层也不再携带 `state_tables` / `functions`。
-- `coat` 的物件状态设置 `home_found_keys`，`machine` 的物件状态设置 `home_heard_message`。
+- `coat` 的物件状态设置 `home_key`，`machine` 的物件状态设置 `message`。
 - `desk` 点击只显示状态文本，**不会自动检定**；检定结果由 `skill_graphs` 驱动。
 - 状态动作在编辑器的「物品」页里已经提供结构化控件（类型/变量/操作/值），不需要手写 JSON。
 - `initially_hidden` / `unlocked_text` 只有配合 `unlock_hotspot` 动作时才有效。
