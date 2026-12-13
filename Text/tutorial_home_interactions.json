@@ -6,25 +6,37 @@
 				{
 					"id": "evt",
 					"type": "hotspot_event",
-					"pos": [0, 0]
+					"pos": [
+						0,
+						0
+					]
 				},
 				{
 					"id": "check",
 					"type": "skill_check",
-					"pos": [260, 0],
+					"pos": [
+						260,
+						0
+					],
 					"skill": "聆听",
 					"difficulty": "regular"
 				},
 				{
 					"id": "ok_text",
 					"type": "show_text",
-					"pos": [520, -100],
+					"pos": [
+						520,
+						-100
+					],
 					"text": "你屏住呼吸，听见房间里细微的声响。"
 				},
 				{
 					"id": "set_msg",
 					"type": "set_flag",
-					"pos": [760, -100],
+					"pos": [
+						760,
+						-100
+					],
 					"kind": "bool",
 					"name": "message",
 					"op": "set",
@@ -33,18 +45,27 @@
 				{
 					"id": "fail_text",
 					"type": "show_text",
-					"pos": [520, 100],
+					"pos": [
+						520,
+						100
+					],
 					"text": "你没有听出什么。"
 				},
 				{
 					"id": "ok_end",
 					"type": "end",
-					"pos": [980, -100]
+					"pos": [
+						980,
+						-100
+					]
 				},
 				{
 					"id": "fail_end",
 					"type": "end",
-					"pos": [760, 100]
+					"pos": [
+						760,
+						100
+					]
 				}
 			],
 			"edges": [
@@ -95,18 +116,27 @@
 					{
 						"id": "evt",
 						"type": "hotspot_event",
-						"pos": [0, 0]
+						"pos": [
+							0,
+							0
+						]
 					},
 					{
 						"id": "show",
 						"type": "show_text",
-						"pos": [320, 0],
+						"pos": [
+							320,
+							0
+						],
 						"table": "window_description"
 					},
 					{
 						"id": "end",
 						"type": "end",
-						"pos": [640, 0]
+						"pos": [
+							640,
+							0
+						]
 					}
 				],
 				"edges": [
@@ -129,7 +159,14 @@
 			"content": "你靠近窗户。",
 			"states": [
 				{
-					"if": [["unlocked", "listen", "==", true]],
+					"if": [
+						[
+							"unlocked",
+							"listen",
+							"==",
+							true
+						]
+					],
 					"text": "你贴近玻璃。雨幕深处，公路方向有一盏车灯亮了一下，又灭了。"
 				},
 				{
@@ -145,47 +182,92 @@
 					{
 						"id": "evt",
 						"type": "hotspot_event",
-						"pos": [0, 0]
+						"pos": [
+							0,
+							0
+						]
 					},
 					{
 						"id": "lit",
 						"type": "literal",
-						"pos": [0, 180],
+						"pos": [
+							0,
+							180
+						],
 						"value": "coat_description"
 					},
 					{
 						"id": "call",
 						"type": "function_call",
-						"pos": [220, 180],
+						"pos": [
+							220,
+							180
+						],
 						"function": "describe"
 					},
 					{
 						"id": "desc",
 						"type": "show_text",
-						"pos": [440, 0]
+						"pos": [
+							440,
+							0
+						]
 					},
 					{
 						"id": "br_found",
 						"type": "branch",
-						"pos": [440, 180],
-						"condition": [["bool", "home_key", "==", true]]
+						"pos": [
+							440,
+							180
+						],
+						"condition": [
+							[
+								"bool",
+								"home_key",
+								"==",
+								true
+							]
+						]
 					},
 					{
 						"id": "br_spot",
 						"type": "branch",
-						"pos": [660, 180],
-						"condition": [["bool", "home_investigated_spot", "==", true]]
+						"pos": [
+							660,
+							180
+						],
+						"condition": [
+							[
+								"bool",
+								"home_investigated_spot",
+								"==",
+								true
+							]
+						]
 					},
 					{
 						"id": "br_click",
 						"type": "branch",
-						"pos": [880, 180],
-						"condition": [["bool", "coat_first_click", "==", true]]
+						"pos": [
+							880,
+							180
+						],
+						"condition": [
+							[
+								"bool",
+								"coat_first_click",
+								"==",
+								true
+							]
+						]
 					},
 					{
 						"id": "set_click",
 						"type": "set_flag",
-						"pos": [1100, 180],
+						"pos": [
+							1100,
+							180
+						],
 						"kind": "bool",
 						"name": "coat_first_click",
 						"op": "set",
@@ -194,13 +276,19 @@
 					{
 						"id": "show_key",
 						"type": "show_text",
-						"pos": [1100, 0],
+						"pos": [
+							1100,
+							0
+						],
 						"text": "指尖碰到金属的凉意——车钥匙。"
 					},
 					{
 						"id": "set_key",
 						"type": "set_flag",
-						"pos": [1320, 0],
+						"pos": [
+							1320,
+							0
+						],
 						"kind": "bool",
 						"name": "home_key",
 						"op": "set",
@@ -209,28 +297,43 @@
 					{
 						"id": "talk",
 						"type": "play_dialogue",
-						"pos": [1540, 0],
+						"pos": [
+							1540,
+							0
+						],
 						"entry": ""
 					},
 					{
 						"id": "end_found",
 						"type": "end",
-						"pos": [660, 0]
+						"pos": [
+							660,
+							0
+						]
 					},
 					{
 						"id": "end_spot",
 						"type": "end",
-						"pos": [880, 0]
+						"pos": [
+							880,
+							0
+						]
 					},
 					{
 						"id": "end_click",
 						"type": "end",
-						"pos": [1320, 180]
+						"pos": [
+							1320,
+							180
+						]
 					},
 					{
 						"id": "end_key",
 						"type": "end",
-						"pos": [1760, 0]
+						"pos": [
+							1760,
+							0
+						]
 					}
 				],
 				"edges": [
@@ -320,14 +423,19 @@
 					}
 				]
 			},
-			"requires_skill": "侦查",
-			"unlocked_text": "外套",
 			"mode": "object",
 			"description": "",
 			"content": "黑铁管落地衣帽架，上面挂着七夏常穿的衣服",
 			"states": [
 				{
-					"if": [["bool", "home_key", "==", false]],
+					"if": [
+						[
+							"bool",
+							"home_key",
+							"==",
+							false
+						]
+					],
 					"text": "里面是钥匙",
 					"actions": [
 						{
@@ -339,8 +447,7 @@
 						}
 					]
 				}
-			],
-			"initially_hidden": false
+			]
 		},
 		"shoe": {
 			"label": "鞋柜",
@@ -349,18 +456,27 @@
 					{
 						"id": "evt",
 						"type": "hotspot_event",
-						"pos": [0, 0]
+						"pos": [
+							0,
+							0
+						]
 					},
 					{
 						"id": "show",
 						"type": "show_text",
-						"pos": [320, 0],
+						"pos": [
+							320,
+							0
+						],
 						"table": "shoe_description"
 					},
 					{
 						"id": "end",
 						"type": "end",
-						"pos": [640, 0]
+						"pos": [
+							640,
+							0
+						]
 					}
 				],
 				"edges": [
@@ -395,18 +511,27 @@
 					{
 						"id": "evt",
 						"type": "hotspot_event",
-						"pos": [0, 0]
+						"pos": [
+							0,
+							0
+						]
 					},
 					{
 						"id": "show",
 						"type": "show_text",
-						"pos": [320, 0],
+						"pos": [
+							320,
+							0
+						],
 						"table": "sofa_description"
 					},
 					{
 						"id": "end",
 						"type": "end",
-						"pos": [640, 0]
+						"pos": [
+							640,
+							0
+						]
 					}
 				],
 				"edges": [
@@ -441,18 +566,27 @@
 					{
 						"id": "evt",
 						"type": "hotspot_event",
-						"pos": [0, 0]
+						"pos": [
+							0,
+							0
+						]
 					},
 					{
 						"id": "show",
 						"type": "show_text",
-						"pos": [320, 0],
+						"pos": [
+							320,
+							0
+						],
 						"table": "table_description"
 					},
 					{
 						"id": "end",
 						"type": "end",
-						"pos": [640, 0]
+						"pos": [
+							640,
+							0
+						]
 					}
 				],
 				"edges": [
@@ -487,18 +621,27 @@
 					{
 						"id": "evt",
 						"type": "hotspot_event",
-						"pos": [0, 0]
+						"pos": [
+							0,
+							0
+						]
 					},
 					{
 						"id": "show",
 						"type": "show_text",
-						"pos": [320, 0],
+						"pos": [
+							320,
+							0
+						],
 						"table": "desk_description"
 					},
 					{
 						"id": "end",
 						"type": "end",
-						"pos": [640, 0]
+						"pos": [
+							640,
+							0
+						]
 					}
 				],
 				"edges": [
@@ -525,25 +668,37 @@
 						{
 							"id": "evt",
 							"type": "hotspot_event",
-							"pos": [0, 0]
+							"pos": [
+								0,
+								0
+							]
 						},
 						{
 							"id": "check",
 							"type": "skill_check",
-							"pos": [260, 0],
+							"pos": [
+								260,
+								0
+							],
 							"skill": "侦查",
 							"difficulty": "regular"
 						},
 						{
 							"id": "ok_text",
 							"type": "show_text",
-							"pos": [520, -100],
+							"pos": [
+								520,
+								-100
+							],
 							"text": "你从杂乱的桌子上找到了可乐"
 						},
 						{
 							"id": "set_cola",
 							"type": "set_flag",
-							"pos": [760, -100],
+							"pos": [
+								760,
+								-100
+							],
 							"kind": "bool",
 							"name": "cola",
 							"op": "set",
@@ -552,7 +707,10 @@
 						{
 							"id": "set_spot",
 							"type": "set_flag",
-							"pos": [960, -100],
+							"pos": [
+								960,
+								-100
+							],
 							"kind": "bool",
 							"name": "home_investigated_spot",
 							"op": "set",
@@ -561,18 +719,27 @@
 						{
 							"id": "fail_text",
 							"type": "show_text",
-							"pos": [520, 100],
+							"pos": [
+								520,
+								100
+							],
 							"text": "你在桌上翻找了一会儿，没有发现可乐。"
 						},
 						{
 							"id": "ok_end",
 							"type": "end",
-							"pos": [1160, -100]
+							"pos": [
+								1160,
+								-100
+							]
 						},
 						{
 							"id": "fail_end",
 							"type": "end",
-							"pos": [760, 100]
+							"pos": [
+								760,
+								100
+							]
 						}
 					],
 					"edges": [
@@ -623,15 +790,28 @@
 			},
 			"states": [
 				{
-					"if": [["bool", "cola", "==", false]],
+					"if": [
+						[
+							"bool",
+							"cola",
+							"==",
+							false
+						]
+					],
 					"text": "桌子上比较乱，打眼望过去没发现可乐，说不定你要找找"
 				},
 				{
-					"if": [["bool", "cola", "==", true]],
+					"if": [
+						[
+							"bool",
+							"cola",
+							"==",
+							true
+						]
+					],
 					"text": "桌子上没有别的了"
 				}
-			],
-			"unlocked_text": ""
+			]
 		},
 		"drawer": {
 			"label": "抽屉",
@@ -640,18 +820,27 @@
 					{
 						"id": "evt",
 						"type": "hotspot_event",
-						"pos": [0, 0]
+						"pos": [
+							0,
+							0
+						]
 					},
 					{
 						"id": "show",
 						"type": "show_text",
-						"pos": [320, 0],
+						"pos": [
+							320,
+							0
+						],
 						"table": "drawer_description"
 					},
 					{
 						"id": "end",
 						"type": "end",
-						"pos": [640, 0]
+						"pos": [
+							640,
+							0
+						]
 					}
 				],
 				"edges": [
@@ -669,13 +858,19 @@
 					}
 				]
 			},
-			"initially_hidden": false,
 			"mode": "object",
 			"description": "",
 			"content": "你拉开抽屉，里面放着杂七杂八的日常杂物",
 			"states": [
 				{
-					"if": [["bool", "gun", "==", false]],
+					"if": [
+						[
+							"bool",
+							"gun",
+							"==",
+							false
+						]
+					],
 					"text": "在一堆杂物中发现了一把六发容弹短管左轮手枪，金属枪身泛着冷光，木质握把已被磨得温润。",
 					"actions": [
 						{
@@ -688,11 +883,17 @@
 					]
 				},
 				{
-					"if": [["bool", "gun", "==", true]],
+					"if": [
+						[
+							"bool",
+							"gun",
+							"==",
+							true
+						]
+					],
 					"text": "只有一些日常杂物"
 				}
-			],
-			"unlocked_text": "抽屉"
+			]
 		},
 		"machine": {
 			"label": "座机",
@@ -701,36 +902,68 @@
 					{
 						"id": "evt",
 						"type": "hotspot_event",
-						"pos": [0, 0]
+						"pos": [
+							0,
+							0
+						]
 					},
 					{
 						"id": "desc",
 						"type": "show_text",
-						"pos": [320, 0],
+						"pos": [
+							320,
+							0
+						],
 						"table": "machine_description"
 					},
 					{
 						"id": "br_heard",
 						"type": "branch",
-						"pos": [640, 0],
-						"condition": [["bool", "message", "==", true]]
+						"pos": [
+							640,
+							0
+						],
+						"condition": [
+							[
+								"bool",
+								"message",
+								"==",
+								true
+							]
+						]
 					},
 					{
 						"id": "br_unlocked",
 						"type": "branch",
-						"pos": [860, 0],
-						"condition": [["bool", "home_investigated_listen", "==", true]]
+						"pos": [
+							860,
+							0
+						],
+						"condition": [
+							[
+								"bool",
+								"home_investigated_listen",
+								"==",
+								true
+							]
+						]
 					},
 					{
 						"id": "talk",
 						"type": "play_dialogue",
-						"pos": [1080, 0],
+						"pos": [
+							1080,
+							0
+						],
 						"entry": ""
 					},
 					{
 						"id": "set_heard",
 						"type": "set_flag",
-						"pos": [1300, 0],
+						"pos": [
+							1300,
+							0
+						],
 						"kind": "bool",
 						"name": "message",
 						"op": "set",
@@ -739,17 +972,26 @@
 					{
 						"id": "end_heard",
 						"type": "end",
-						"pos": [860, 180]
+						"pos": [
+							860,
+							180
+						]
 					},
 					{
 						"id": "end_unlocked",
 						"type": "end",
-						"pos": [1080, 180]
+						"pos": [
+							1080,
+							180
+						]
 					},
 					{
 						"id": "end_talk",
 						"type": "end",
-						"pos": [1520, 0]
+						"pos": [
+							1520,
+							0
+						]
 					}
 				],
 				"edges": [
@@ -803,7 +1045,6 @@
 					}
 				]
 			},
-			"unlocked_text": "座机",
 			"mode": "object",
 			"description": "",
 			"content": "座机的指示灯亮着，似乎有人给你留过言",
@@ -813,25 +1054,37 @@
 						{
 							"id": "evt",
 							"type": "hotspot_event",
-							"pos": [0, 0]
+							"pos": [
+								0,
+								0
+							]
 						},
 						{
 							"id": "check",
 							"type": "skill_check",
-							"pos": [260, 0],
+							"pos": [
+								260,
+								0
+							],
 							"skill": "聆听",
 							"difficulty": "regular"
 						},
 						{
 							"id": "ok_text",
 							"type": "show_text",
-							"pos": [520, -100],
+							"pos": [
+								520,
+								-100
+							],
 							"text": "你听见答录机里磁带转动的声音。"
 						},
 						{
 							"id": "set_msg",
 							"type": "set_flag",
-							"pos": [760, -100],
+							"pos": [
+								760,
+								-100
+							],
 							"kind": "bool",
 							"name": "message",
 							"op": "set",
@@ -840,7 +1093,10 @@
 						{
 							"id": "set_listen",
 							"type": "set_flag",
-							"pos": [960, -100],
+							"pos": [
+								960,
+								-100
+							],
 							"kind": "bool",
 							"name": "home_investigated_listen",
 							"op": "set",
@@ -849,18 +1105,27 @@
 						{
 							"id": "fail_text",
 							"type": "show_text",
-							"pos": [520, 100],
+							"pos": [
+								520,
+								100
+							],
 							"text": "你没有听出什么。"
 						},
 						{
 							"id": "ok_end",
 							"type": "end",
-							"pos": [1160, -100]
+							"pos": [
+								1160,
+								-100
+							]
 						},
 						{
 							"id": "fail_end",
 							"type": "end",
-							"pos": [760, 100]
+							"pos": [
+								760,
+								100
+							]
 						}
 					],
 					"edges": [
@@ -911,7 +1176,14 @@
 			},
 			"states": [
 				{
-					"if": [["bool", "message", "==", false]],
+					"if": [
+						[
+							"bool",
+							"message",
+							"==",
+							false
+						]
+					],
 					"text": "似乎有人给你留言了"
 				}
 			]
@@ -923,53 +1195,94 @@
 					{
 						"id": "evt",
 						"type": "hotspot_event",
-						"pos": [0, 0]
+						"pos": [
+							0,
+							0
+						]
 					},
 					{
 						"id": "br_keys",
 						"type": "branch",
-						"pos": [320, 0],
-						"condition": [["bool", "home_key", "==", true]]
+						"pos": [
+							320,
+							0
+						],
+						"condition": [
+							[
+								"bool",
+								"home_key",
+								"==",
+								true
+							]
+						]
 					},
 					{
 						"id": "br_heard",
 						"type": "branch",
-						"pos": [540, 0],
-						"condition": [["bool", "message", "==", true]]
+						"pos": [
+							540,
+							0
+						],
+						"condition": [
+							[
+								"bool",
+								"message",
+								"==",
+								true
+							]
+						]
 					},
 					{
 						"id": "show_locked",
 						"type": "show_text",
-						"pos": [540, 180],
+						"pos": [
+							540,
+							180
+						],
 						"text": "门锁着。车钥匙还没找到。"
 					},
 					{
 						"id": "show_listen",
 						"type": "show_text",
-						"pos": [760, 180],
+						"pos": [
+							760,
+							180
+						],
 						"text": "你握住了钥匙。答录机的红灯还在闪，像是在提醒你什么。"
 					},
 					{
 						"id": "talk",
 						"type": "play_dialogue",
-						"pos": [760, 0],
+						"pos": [
+							760,
+							0
+						],
 						"entry": ""
 					},
 					{
 						"id": "leave",
 						"type": "change_transition",
 						"transition_id": "leave_home",
-						"pos": [980, 0]
+						"pos": [
+							980,
+							0
+						]
 					},
 					{
 						"id": "end_locked",
 						"type": "end",
-						"pos": [760, 360]
+						"pos": [
+							760,
+							360
+						]
 					},
 					{
 						"id": "end_listen",
 						"type": "end",
-						"pos": [980, 360]
+						"pos": [
+							980,
+							360
+						]
 					}
 				],
 				"edges": [
@@ -1028,7 +1341,14 @@
 			"content": "一扇旧木门。",
 			"states": [
 				{
-					"if": [["bool", "home_key", "==", true]],
+					"if": [
+						[
+							"bool",
+							"home_key",
+							"==",
+							true
+						]
+					],
 					"text": "",
 					"actions": [
 						{
@@ -1057,17 +1377,26 @@
 					{
 						"id": "entry",
 						"type": "function_entry",
-						"pos": [0, 0]
+						"pos": [
+							0,
+							0
+						]
 					},
 					{
 						"id": "state",
 						"type": "get_state_text",
-						"pos": [240, 0]
+						"pos": [
+							240,
+							0
+						]
 					},
 					{
 						"id": "ret",
 						"type": "function_return",
-						"pos": [480, 0]
+						"pos": [
+							480,
+							0
+						]
 					}
 				],
 				"edges": [
@@ -1090,7 +1419,14 @@
 	"state_tables": {
 		"window_description": [
 			{
-				"if": [["unlocked", "listen", "==", true]],
+				"if": [
+					[
+						"unlocked",
+						"listen",
+						"==",
+						true
+					]
+				],
 				"text": "你贴近玻璃。雨幕深处，公路方向有一盏车灯亮了一下，又灭了。"
 			},
 			{
@@ -1125,11 +1461,25 @@
 		],
 		"machine_description": [
 			{
-				"if": [["bool", "message", "==", true]],
+				"if": [
+					[
+						"bool",
+						"message",
+						"==",
+						true
+					]
+				],
 				"text": "留言已经听完了。"
 			},
 			{
-				"if": [["unlocked", "listen", "==", true]],
+				"if": [
+					[
+						"unlocked",
+						"listen",
+						"==",
+						true
+					]
+				],
 				"text": "电话答录机。红灯在闪，里面有磁带转动的声音。"
 			},
 			{
@@ -1138,11 +1488,25 @@
 		],
 		"door_description": [
 			{
-				"if": [["bool", "home_key", "==", false]],
+				"if": [
+					[
+						"bool",
+						"home_key",
+						"==",
+						false
+					]
+				],
 				"text": "门锁着。车钥匙还没找到。"
 			},
 			{
-				"if": [["bool", "message", "==", false]],
+				"if": [
+					[
+						"bool",
+						"message",
+						"==",
+						false
+					]
+				],
 				"text": "你握住了钥匙。答录机的红灯还在闪，像是在提醒你什么。"
 			},
 			{

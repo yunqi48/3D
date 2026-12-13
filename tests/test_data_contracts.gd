@@ -20,3 +20,8 @@ func run(t) -> void:
 		declared[str(item.get("name", ""))] = true
 	for name in ["home_investigated_spot", "home_investigated_listen"]:
 		t.expect_true(declared.has(name), "声明运行变量: " + name)
+
+	for id in data.get("hotspots", {}).keys():
+		var hs: Dictionary = data["hotspots"][id]
+		t.expect_false(hs.has("requires_skill"), "热点不再使用 requires_skill: " + str(id))
+		t.expect_false(hs.has("skill_success_actions"), "热点不再使用 skill_success_actions: " + str(id))

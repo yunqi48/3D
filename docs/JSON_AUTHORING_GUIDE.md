@@ -580,7 +580,6 @@ Project（项目） → Tools（工具） → 打开剧情编辑器
   "mode": "object",
   "description": "悬停/观察描述",
   "content": "点击后的通用内容文本（先显示）",
-  "requires_skill": "侦查",
   "initially_hidden": true,
   "unlocked_text": "抽屉",
   "states": [],
@@ -594,12 +593,12 @@ Project（项目） → Tools（工具） → 打开剧情编辑器
 | `mode` | `object`（物件模式）或 `graph`（交互图模式）；建议显式写 |
 | `description` | 悬停/观察描述 |
 | `content` | 点击后的通用内容文本，先于状态文本显示 |
-| `requires_skill` | 需要哪个主动技能；成功后解锁/显隐 |
 | `initially_hidden` | 技能成功前是否隐藏 |
 | `unlocked_text` | 解锁后的按钮文字 |
-| `skill_success_actions` | 主动检定成功后执行的动作数组（见 6.9.1） |
 | `states` | 物件模式的状态列表 |
 | `graph` | 交互图模式的节点/连线 |
+
+> `initially_hidden` / `unlocked_text` 只有配合 `unlock_hotspot` 动作时才有效；检定结果统一由 `skill_graphs` 驱动。
 
 ### 6.3 物件模式（`mode: "object"`）
 
@@ -1126,12 +1125,12 @@ Project（项目） → Tools（工具） → 打开剧情编辑器
 热点字段：
 
 ```json
-"requires_skill": "侦查",
 "initially_hidden": true,
 "unlocked_text": "抽屉"
 ```
 
-玩家主动检定「侦查」成功后，热点出现/改名。
+玩家通过技能图（`skill_graphs`）检定成功后，用 `unlock_hotspot` 动作让热点出现/改名；
+`initially_hidden` / `unlocked_text` 只有配合该动作时才有效。
 
 ### 10.5 选项 + 主动检定
 
@@ -1244,7 +1243,6 @@ Project（项目） → Tools（工具） → 打开剧情编辑器
   "mode": "object",
   "description": "悬停描述",
   "content": "点击正文",
-  "requires_skill": "侦查",
   "initially_hidden": false,
   "unlocked_text": "抽屉",
   "states": [],

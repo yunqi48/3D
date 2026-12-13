@@ -315,8 +315,6 @@
 					}
 				]
 			},
-			"requires_skill": "侦查",
-			"unlocked_text": "外套（口袋）",
 			"mode": "object",
 			"description": "外套搭在衣架上。",
 			"content": "你摸了摸外套。",
@@ -552,15 +550,44 @@
 			"skill_graphs": {
 				"侦查": {
 					"nodes": [
-						{"id": "evt", "type": "hotspot_event"},
-						{"id": "check", "type": "skill_check", "skill": "侦查", "difficulty": "regular"},
-						{"id": "ok", "type": "end"},
-						{"id": "bad", "type": "end"}
+						{
+							"id": "evt",
+							"type": "hotspot_event"
+						},
+						{
+							"id": "check",
+							"type": "skill_check",
+							"skill": "侦查",
+							"difficulty": "regular"
+						},
+						{
+							"id": "ok",
+							"type": "end"
+						},
+						{
+							"id": "bad",
+							"type": "end"
+						}
 					],
 					"edges": [
-						{"from": "evt", "from_pin": "exec", "to": "check", "to_pin": "exec"},
-						{"from": "check", "from_pin": "success", "to": "ok", "to_pin": "exec"},
-						{"from": "check", "from_pin": "failure", "to": "bad", "to_pin": "exec"}
+						{
+							"from": "evt",
+							"from_pin": "exec",
+							"to": "check",
+							"to_pin": "exec"
+						},
+						{
+							"from": "check",
+							"from_pin": "success",
+							"to": "ok",
+							"to_pin": "exec"
+						},
+						{
+							"from": "check",
+							"from_pin": "failure",
+							"to": "bad",
+							"to_pin": "exec"
+						}
 					]
 				}
 			},
@@ -674,8 +701,6 @@
 					}
 				]
 			},
-			"requires_skill": "侦查",
-			"initially_hidden": true,
 			"mode": "object",
 			"description": "书桌抽屉。",
 			"content": "你拉开抽屉。",
@@ -691,15 +716,44 @@
 			"skill_graphs": {
 				"聆听": {
 					"nodes": [
-						{"id": "evt", "type": "hotspot_event"},
-						{"id": "check", "type": "skill_check", "skill": "聆听", "difficulty": "regular"},
-						{"id": "ok", "type": "end"},
-						{"id": "bad", "type": "end"}
+						{
+							"id": "evt",
+							"type": "hotspot_event"
+						},
+						{
+							"id": "check",
+							"type": "skill_check",
+							"skill": "聆听",
+							"difficulty": "regular"
+						},
+						{
+							"id": "ok",
+							"type": "end"
+						},
+						{
+							"id": "bad",
+							"type": "end"
+						}
 					],
 					"edges": [
-						{"from": "evt", "from_pin": "exec", "to": "check", "to_pin": "exec"},
-						{"from": "check", "from_pin": "success", "to": "ok", "to_pin": "exec"},
-						{"from": "check", "from_pin": "failure", "to": "bad", "to_pin": "exec"}
+						{
+							"from": "evt",
+							"from_pin": "exec",
+							"to": "check",
+							"to_pin": "exec"
+						},
+						{
+							"from": "check",
+							"from_pin": "success",
+							"to": "ok",
+							"to_pin": "exec"
+						},
+						{
+							"from": "check",
+							"from_pin": "failure",
+							"to": "bad",
+							"to_pin": "exec"
+						}
 					]
 				}
 			},
@@ -851,8 +905,6 @@
 					}
 				]
 			},
-			"requires_skill": "聆听",
-			"unlocked_text": "答录机（播放）",
 			"mode": "object",
 			"description": "一台旧答录机。",
 			"content": "你按下了答录机。",

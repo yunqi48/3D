@@ -766,19 +766,12 @@ func _build_object_inspector() -> void:
 	runtime_note.text = _runtime_text_note(hs)
 	_inspector.add_child(runtime_note)
 
-	# 技能解锁：与运行时 tutorial_home.gd 的 requires_skill / initially_hidden / unlocked_text 对应。
-	_line_field("需要技能", str(hs.get("requires_skill", "")), func(v: String) -> void:
-		var skill := v.strip_edges()
-		if skill.is_empty():
-			hs.erase("requires_skill")
-		else:
-			hs["requires_skill"] = skill
-		_refresh_card())
+	# 技能解锁：与运行时的 initially_hidden / unlocked_text 对应。
 	var hidden_row := HBoxContainer.new()
 	var hidden_label := Label.new()
 	hidden_label.text = "技能成功前隐藏"
 	hidden_label.custom_minimum_size = Vector2(110, 0)
-	hidden_label.tooltip_text = "勾选后，玩家通过主动检定（需要技能）成功前不显示该物件。"
+	hidden_label.tooltip_text = "勾选后，玩家通过技能检定成功前不显示该物件。"
 	hidden_row.add_child(hidden_label)
 	var hidden_check := CheckBox.new()
 	hidden_check.button_pressed = bool(hs.get("initially_hidden", false))
@@ -790,28 +783,6 @@ func _build_object_inspector() -> void:
 	_line_field("解锁后按钮文字", str(hs.get("unlocked_text", "")), func(v: String) -> void:
 		hs["unlocked_text"] = v
 		_refresh_card())
-
-	# 主动检定成功动作：玩家主动使用「需要技能」成功时执行。
-	var skill_success: Array = hs.get("skill_success_actions", [])
-	if not (skill_success is Array):
-		skill_success = []
-		hs["skill_success_actions"] = skill_success
-	var success_header := Label.new()
-	success_header.text = "主动检定成功动作"
-	success_header.add_theme_color_override("font_color", Color("8fd8a8"))
-	_inspector.add_child(success_header)
-	var success_hint := Label.new()
-	success_hint.text = "玩家主动使用「需要技能」成功时执行；如果还没点击过物件，会等首次点击、显示描述后再执行。"
-	success_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	success_hint.add_theme_color_override("font_color", Color("9a948a"))
-	_inspector.add_child(success_hint)
-	var on_success_change := func() -> void:
-		_mark_changed()
-	var on_success_rebuild := func() -> void:
-		_mark_changed()
-		_build_object_inspector()
-	_build_branch_action_list(_inspector, skill_success, on_success_change, on_success_rebuild, 1, "检定成功",
-		["show_text", "set_flag", "play_dialogue", "unlock_hotspot", "change_transition", "leave_scene"])
 
 	var states: Array = hs.get("states", [])
 	if not (states is Array):

@@ -31,13 +31,15 @@ func run(t) -> void:
 	t.expect(after_redo["hotspots"]["coat"].get("label"), old_label + "_changed", "重做恢复新标签")
 
 	t.expect_true(panel.focus_hotspot("coat"), "定位热点")
+	t.expect_false(_has_label(panel.get("_inspector"), "需要技能"), "物品页不再显示 requires_skill")
+	t.expect_false(_has_label(panel.get("_inspector"), "主动检定成功动作"), "物品页不再显示 skill_success_actions")
 	t.expect_true(panel.validate_current() is Array, "交互校验入口")
 
 	panel.set_state_variables([
 		{"name": "cola", "type": "bool", "scope": "scene"},
 		{"name": "trust", "type": "num", "scope": "scene"},
 	])
-	# 真实数据里的书桌已改为“主动检定成功动作”，这里给测试补一个 skill_check 以覆盖分支 UI。
+	# 真实数据里的书桌改用 skill_graphs 驱动，这里给测试补一个 skill_check 以覆盖分支 UI。
 	var current_data: Dictionary = panel.get("data")
 	var desk: Dictionary = current_data["hotspots"]["desk"]
 	var desk_states: Array = desk.get("states", [])
@@ -78,7 +80,7 @@ func run(t) -> void:
 		panel.call("_build_object_inspector")
 		var add_buttons: Array = []
 		_collect_buttons(panel.get("_inspector"), "＋ 追加", add_buttons)
-		t.expect(add_buttons.size(), 3, "检定成功动作 + 成功/失败分支各一个追加按钮")
+		t.expect(add_buttons.size(), 2, "成功/失败分支各一个追加按钮")
 		var success_add: Button = null
 		for btn in add_buttons:
 			if str(btn.tooltip_text).contains("成功时"):

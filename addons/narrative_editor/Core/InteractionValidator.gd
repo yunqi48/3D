@@ -38,14 +38,6 @@ static func validate(data: Dictionary) -> Array:
 										str(issue.get("code", "bad_action")),
 										"%s/state%d" % [target, i + 1],
 										str(issue.get("message", "")))
-				var skill_actions = hotspot.get("skill_success_actions", [])
-				if skill_actions is Array:
-					for action in skill_actions:
-						for issue in ACTIONS.validate(action):
-							_add(issues, str(issue.get("level", "error")),
-								str(issue.get("code", "bad_action")),
-								target + "/skill_success_actions",
-								str(issue.get("message", "")))
 
 	var functions = data.get("functions", {})
 	if functions is Dictionary:
