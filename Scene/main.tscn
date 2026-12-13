@@ -14,7 +14,6 @@ albedo_color = Color(0, 0, 0, 1)
 [node name="main" type="Node3D" unique_id=1162543842]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.02721548)
 script = ExtResource("2_main")
-use_scene_flow = true
 
 [node name="Control" parent="." unique_id=386784777 instance=ExtResource("1_3amdw")]
 visible = false

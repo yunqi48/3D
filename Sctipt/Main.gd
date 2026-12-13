@@ -1,18 +1,16 @@
 extends Node3D
 
-## 主线入口：根据剧情状态决定从哪一段对话开始。
-## use_scene_flow=true 时改由 Text/Scenes.json 的开始节点和转场驱动。
-## 需要别的触发点时，直接调用 $Mainpanle.start_dialogue("Bunker.xxx")。
+## 主线入口：始终由 Text/Scenes.json 驱动。
+## 场景流启动失败时直接报错，不再回退旧 Bunker 剧情。
 
 const DIRECTOR_SCRIPT := preload("res://Sctipt/SceneDirector.gd")
 
 @onready var panel: Node = $Mainpanle
 
-## 默认关闭：保持现有 Bunker 入口。整理好场景图后再打开。
-@export var use_scene_flow := false
 @export_file("*.json") var scenes_path := "res://Text/Scenes.json"
 
 var director
+var _active_panel
 
 
 func _ready() -> void:
@@ -24,27 +22,28 @@ func _ready() -> void:
 		print("[SceneFlow] 进入场景: ", scene_id))
 	director.flow_finished.connect(func() -> void:
 		print("[SceneFlow] 流程结束"))
+	if not _boot(panel):
+		push_error("[SceneFlow] 启动失败：请检查 Text/Scenes.json 的开始节点、对话文件与入口")
 
-	var loaded: bool = director.load_scenes()
-	panel.connect("dialogue_finished", Callable(self, "_on_dialogue_finished"))
 
-	if use_scene_flow and loaded and director.start(panel):
-		return
-	if use_scene_flow:
-		print("[SceneFlow] 场景流启动失败，回退到 Main._pick_entry()")
-	# 非场景流入口固定从 Bunker 开始，先补齐 Bunker 的状态默认值。
-	GameState.apply_state_defaults("Bunker")
-	panel.call("start_dialogue", _pick_entry())
+## 可测试的启动逻辑：只加载场景流。
+func _boot(target_panel) -> bool:
+	if director == null or target_panel == null:
+		return false
+	if not target_panel.has_signal("dialogue_finished"):
+		return false
+	if not director.load_scenes():
+		Debug.narrative("scene", "boot failed: 无法读取场景索引 %s" % scenes_path)
+		return false
+	_active_panel = target_panel
+	if not target_panel.dialogue_finished.is_connected(_on_dialogue_finished):
+		target_panel.dialogue_finished.connect(_on_dialogue_finished)
+	if not director.start(target_panel):
+		Debug.narrative("scene", "boot failed: 场景流无法启动")
+		return false
+	return true
 
 
 func _on_dialogue_finished(_entry_name: String) -> void:
-	if use_scene_flow and director != null:
-		director.on_dialogue_finished(panel)
-
-
-func _pick_entry() -> String:
-	if bool(GameState.vars.get("has_chip", false)):
-		return "Bunker.030"
-	if bool(GameState.vars.get("accepted_chip", false)):
-		return "Bunker.010"
-	return "Bunker.001"
+	if director != null and _active_panel != null:
+		director.on_dialogue_finished(_active_panel)
