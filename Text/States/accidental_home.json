@@ -25,6 +25,18 @@
 			"type": "bool",
 			"default": false,
 			"description": ""
+		},
+		{
+			"name": "home_investigated_spot",
+			"type": "bool",
+			"default": false,
+			"description": "侦查书桌成功"
+		},
+		{
+			"name": "home_investigated_listen",
+			"type": "bool",
+			"default": false,
+			"description": "聆听座机成功"
 		}
 	]
 }

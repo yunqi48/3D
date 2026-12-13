@@ -62,6 +62,7 @@ const TESTS := [
 	"res://tests/test_dialogue_transition.gd",
 	"res://tests/test_transition_trigger.gd",
 	"res://tests/test_transition_compat.gd",
+	"res://tests/test_data_contracts.gd",
 ]
 
 var _checks := 0
