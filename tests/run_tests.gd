@@ -64,6 +64,7 @@ const TESTS := [
 	"res://tests/test_transition_compat.gd",
 	"res://tests/test_data_contracts.gd",
 	"res://tests/test_character_overlay.gd",
+	"res://tests/test_async_runner.gd",
 	"res://tests/test_main_boot.gd",
 ]
 
@@ -84,7 +85,10 @@ func _initialize() -> void:
 			continue
 		print("== ", path)
 		var test = script.new()
-		test.run(self)
+		if test.has_method("run_async"):
+			await test.run_async(self)
+		else:
+			test.run(self)
 	print("checks=%d failures=%d" % [_checks, _failures])
 	if _failures == 0:
 		print("ALL TESTS PASSED")
