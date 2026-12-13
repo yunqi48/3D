@@ -57,11 +57,11 @@ func run(t) -> void:
 	home.call("_on_hotspot", "coat")
 	t.expect_false(bool(GameState.vars.get("home_found_keys", false)), "第一次点外套只观察")
 
-	# 第二次点外套：图设置 home_found_keys
+	# 第二次点外套：物件状态设置 home_found_keys
 	home.call("_on_hotspot", "coat")
 	t.expect_true(bool(GameState.vars.get("home_found_keys", false)), "第二次拿到钥匙")
 
-	# 聆听解锁后点答录机：图设置 home_heard_message
+	# 聆听解锁后点答录机：物件状态设置 home_heard_message
 	home.call("_on_hotspot", "machine")
 	t.expect_true(bool(GameState.vars.get("home_heard_message", false)), "听完留言")
 

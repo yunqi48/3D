@@ -25,3 +25,13 @@ func run(t) -> void:
 		var hs: Dictionary = data["hotspots"][id]
 		t.expect_false(hs.has("requires_skill"), "热点不再使用 requires_skill: " + str(id))
 		t.expect_false(hs.has("skill_success_actions"), "热点不再使用 skill_success_actions: " + str(id))
+
+	for id in data.get("hotspots", {}).keys():
+		var hs: Dictionary = data["hotspots"][id]
+		if str(hs.get("mode", "")) == "object":
+			var graph = hs.get("graph", {})
+			var nodes = graph.get("nodes", []) if graph is Dictionary else []
+			t.expect(nodes.size(), 0, "object 热点没有遗留 graph: " + str(id))
+
+	t.expect_false(data.has("state_tables"), "真实交互数据不再携带 state_tables")
+	t.expect_false(data.has("functions"), "真实交互数据不再携带 functions")

@@ -9,13 +9,12 @@ func run(t) -> void:
 	panel._ready()
 	var data: Dictionary = panel.get("data")
 	t.expect_true(data.has("hotspots"), "读取 hotspots")
-	t.expect_true(data.has("state_tables"), "读取 state_tables")
 	var list: ItemList = panel.get("_hotspot_list")
 	t.expect_true(list != null and list.item_count >= 9, "热点列表")
 	var graph_edit: GraphEdit = panel.get("_graph_edit")
-	t.expect_true(graph_edit != null and graph_edit.get_child_count() > 0, "画布有节点")
+	t.expect_true(graph_edit != null, "画布存在")
 	var table_opt: OptionButton = panel.get("_table_opt")
-	t.expect_true(table_opt != null and table_opt.item_count >= 9, "状态表列表")
+	t.expect_true(table_opt != null, "状态表控件存在")
 
 	# M5：快照撤销/重做
 	var old_label := str(data["hotspots"]["coat"].get("label", ""))
