@@ -24,6 +24,19 @@ static func validate(data: Dictionary) -> Array:
 			var target := "hotspot:" + str(hotspot_id)
 			if hotspot.has("graph"):
 				_validate_graph(hotspot.get("graph", {}), target, true, issues)
+			var skill_graphs = hotspot.get("skill_graphs", {})
+			if skill_graphs is Dictionary:
+				for skill_id in skill_graphs.keys():
+					_validate_graph(skill_graphs[skill_id],
+						"%s/skill:%s" % [target, str(skill_id)], true, issues)
+
+			var mode := str(hotspot.get("mode", ""))
+			if mode == "object" and _node_count(hotspot.get("graph", {})) > 0:
+				_add(issues, "warning", "mode_object_with_graph", target,
+					"物件模式热点仍带有非空 graph，运行时不会执行")
+			if mode == "graph" and _array_size(hotspot.get("states", [])) > 0:
+				_add(issues, "warning", "mode_graph_with_states", target,
+					"交互图模式热点仍带有非空 states，运行时不会执行")
 			var states = hotspot.get("states", [])
 			if states is Array:
 				for i in states.size():
@@ -57,6 +70,12 @@ static func validate(data: Dictionary) -> Array:
 				var row = rows[i]
 				if row is Dictionary:
 					_validate_conditions(row.get("if", []), "table:%s/row%d" % [str(table_id), i + 1], issues)
+
+	var top_skill_graphs = data.get("skill_graphs", {})
+	if top_skill_graphs is Dictionary:
+		for graph_id in top_skill_graphs.keys():
+			_validate_graph(top_skill_graphs[graph_id],
+				"skill_graph:" + str(graph_id), true, issues)
 
 	return issues
 
@@ -92,6 +111,30 @@ static func _validate_graph(graph, target: String, require_event: bool, issues: 
 		if node_type == "change_transition" and str(node.get("transition_id", "")).strip_edges().is_empty():
 			_add(issues, "warning", "transition_node_no_id", target + "/" + node_id,
 				"场景切换节点没有指定 transition_id")
+		match node_type:
+			"set_flag":
+				for item in ACTIONS.validate(node):
+					_add(issues, str(item.get("level", "error")),
+						str(item.get("code", "bad_action")),
+						target + "/" + node_id, str(item.get("message", "")))
+			"show_text":
+				if str(node.get("text", "")).strip_edges().is_empty() \
+						and str(node.get("table", "")).strip_edges().is_empty():
+					_add(issues, "warning", "show_text_no_content",
+						target + "/" + node_id, "show_text 没有 text 或 table")
+			"skill_check":
+				if str(node.get("skill", "")).strip_edges().is_empty():
+					_add(issues, "error", "skill_check_no_skill",
+						target + "/" + node_id, "skill_check 缺少 skill")
+			"play_dialogue":
+				if str(node.get("entry", "")).strip_edges().is_empty():
+					_add(issues, "warning", "play_dialogue_no_entry",
+						target + "/" + node_id, "play_dialogue 缺少 entry")
+			"branch":
+				var cond = node.get("condition", [])
+				if not (cond is Array) or cond.is_empty():
+					_add(issues, "warning", "branch_no_condition",
+						target + "/" + node_id, "branch 缺少 condition")
 
 	var edges = graph.get("edges", [])
 	if not (edges is Array):
@@ -124,6 +167,16 @@ static func _validate_conditions(conds, target: String, issues: Array) -> void:
 			_add(issues, "error", "bad_condition_type", target, "条件类型非法: " + str(cond[0]))
 		if not OPS.has(str(cond[2])):
 			_add(issues, "error", "bad_condition_op", target, "条件运算符非法: " + str(cond[2]))
+
+
+static func _node_count(graph) -> int:
+	if graph is Dictionary and graph.get("nodes", []) is Array:
+		return graph["nodes"].size()
+	return 0
+
+
+static func _array_size(value) -> int:
+	return value.size() if value is Array else 0
 
 
 static func _add(issues: Array, level: String, code: String, target: String, message: String) -> void:

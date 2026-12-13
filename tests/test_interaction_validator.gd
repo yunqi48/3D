@@ -95,3 +95,50 @@ func run(t) -> void:
 		},
 	}
 	t.expect_has_issue(VALIDATOR.validate(bad_transition), "transition_node_no_id", "场景切换节点缺少 transition_id")
+
+	var bad_skill_graph := {
+		"hotspots": {
+			"desk": {
+				"mode": "object",
+				"states": [{"default": true, "text": "x"}],
+				"skill_graphs": {
+					"侦查": {
+						"nodes": [
+							{"id": "evt", "type": "hotspot_event"},
+							{"id": "evt", "type": "end"},
+							{"id": "check", "type": "skill_check"},
+							{"id": "txt", "type": "show_text"},
+							{"id": "set", "type": "set_flag", "kind": "flag", "name": "", "op": "set"},
+						],
+						"edges": [
+							{"from": "evt", "from_pin": "exec", "to": "missing", "to_pin": "exec"},
+						],
+					},
+				},
+			},
+		},
+	}
+	var skill_issues: Array = VALIDATOR.validate(bad_skill_graph)
+	t.expect_has_issue(skill_issues, "duplicate_node_id", "技能图节点 ID 重复")
+	t.expect_has_issue(skill_issues, "dangling_edge_to", "技能图悬空连线")
+	t.expect_has_issue(skill_issues, "skill_check_no_skill", "skill_check 缺少技能")
+	t.expect_has_issue(skill_issues, "show_text_no_content", "show_text 缺少文本")
+	t.expect_has_issue(skill_issues, "action_no_variable", "set_flag 缺少变量名")
+
+	var conflict := {
+		"hotspots": {
+			"coat": {
+				"mode": "object",
+				"states": [{"default": true, "text": "x"}],
+				"graph": {"nodes": [{"id": "evt", "type": "hotspot_event"}], "edges": []},
+			},
+			"door": {
+				"mode": "graph",
+				"states": [{"default": true, "text": "x"}],
+				"graph": {"nodes": [{"id": "evt", "type": "hotspot_event"}], "edges": []},
+			},
+		},
+	}
+	var conflict_issues: Array = VALIDATOR.validate(conflict)
+	t.expect_has_issue(conflict_issues, "mode_object_with_graph", "object + graph 冲突")
+	t.expect_has_issue(conflict_issues, "mode_graph_with_states", "graph + states 冲突")
