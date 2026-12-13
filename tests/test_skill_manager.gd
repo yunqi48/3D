@@ -3,6 +3,7 @@ extends RefCounted
 ## SkillManager：单例状态机、资源扣除时机、无退款、互斥。
 
 const TEMP_SKILLS := "user://skill_manager_skills_test.json"
+const TEMP_OVERLAY := "user://skill_manager_overlay_test.json"
 
 
 func run(t) -> void:
@@ -23,6 +24,12 @@ func run(t) -> void:
 	SkillConfig.reload_from_disk()
 
 	var old_path := CharacterDB.path
+	var old_override_path := CharacterDB.override_path
+	var old_override_enabled := CharacterDB.override_enabled
+	CharacterDB.override_path = TEMP_OVERLAY
+	CharacterDB.override_enabled = true
+	if FileAccess.file_exists(TEMP_OVERLAY):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_OVERLAY))
 	CharacterDB.path = "user://skill_manager_characters_test.json"
 	JsonHelper.save_json_file(CharacterDB.path, [
 		{
@@ -61,11 +68,16 @@ func run(t) -> void:
 	var before: int = sheet.resource_value("MP")
 	t.expect_true(SkillManager.request_execute("侦查", target), "合法请求启动")
 	t.expect(sheet.resource_value("MP"), before - 1, "启动后扣 1 点 MP")
+	t.expect_true(FileAccess.file_exists(TEMP_OVERLAY), "技能消耗写入 user:// 覆盖层")
+	if FileAccess.file_exists(TEMP_OVERLAY):
+		var overlay = JsonHelper.read_json_file(TEMP_OVERLAY)
+		var saved_mp := int(overlay.get("characters", {}).get("2", {}).get("resources", {}).get("MP", -1))
+		t.expect(saved_mp, before - 1, "覆盖层保存扣除后的 MP")
 	t.expect_true(SkillManager.is_busy(), "执行中")
 	t.expect_false(SkillManager.request_execute("侦查", target), "执行中拒绝第二个技能")
 	SkillManager.cancel_current("test_cancel")
 	t.expect_false(SkillManager.is_busy(), "取消后回到空闲")
-	# save_active() 会复制缓存，重新取一次当前角色卡再改资源。
+	# save_runtime() 不复制缓存；重新取一次当前角色卡仍然更稳妥。
 	sheet = CharacterDB.active_sheet()
 	t.expect(sheet.resource_value("MP"), before - 1, "取消不退款")
 
@@ -89,8 +101,12 @@ func run(t) -> void:
 	t.expect_false(SkillManager.is_busy(), "无效目标保持空闲")
 
 	SkillManager.reset_for_test()
+	CharacterDB.override_path = old_override_path
+	CharacterDB.override_enabled = old_override_enabled
 	CharacterDB.path = old_path
 	CharacterDB.reload_from_disk()
+	if FileAccess.file_exists(TEMP_OVERLAY):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_OVERLAY))
 	SkillConfig.path = old_skills_path
 	SkillConfig.reload_from_disk()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://skill_manager_characters_test.json"))

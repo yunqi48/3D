@@ -223,7 +223,9 @@ func request_execute(skill_id: String, target = null) -> bool:
 		if not sheet.spend_resource(resource, amount):
 			cancel_current("resource_race")
 			return false
-		CharacterDB.save_active()
+		if not CharacterDB.save_runtime():
+			push_warning("[SkillManager] 资源已扣除，但运行时存档写入失败: " + resource)
+		Debug.narrative("state", "skill_cost %s %s %d" % [skill_id, resource, amount])
 		_paid = state != State.IDLE
 	execution_started.emit(skill_id, _target_id(target))
 	return true
