@@ -1668,11 +1668,18 @@ const INTEGRATION_TESTS := [
 ]
 ```
 
+> `test_scene_switch_real.gd` 会把 `current_scene` 改成 `Scene/control.tscn` 且不恢复，
+> 所以它必须留在 `INTEGRATION_TESTS` 的最后；其他测试不依赖当前场景，但仍不要把它挪到中间。
+
 把 `_initialize()` 改成：
 
 ```gdscript
 func _initialize() -> void:
-	CharacterDB.override_enabled = false
+	# 用 load() 延迟到运行时：--script 主脚本会在 autoload 注册前编译，
+	# 直接写 CharacterDB.override_enabled 会让 CharacterSheet 的 GameState 引用解析失败。
+	var character_db = load("res://Sctipt/CharacterDB.gd")
+	if character_db != null:
+		character_db.override_enabled = false
 	await _run_group("机制", MECHANISM_TESTS)
 	await _run_group("数据契约", CONTRACT_TESTS)
 	await _run_group("真实流程", INTEGRATION_TESTS)
@@ -1763,7 +1770,9 @@ git commit -m "docs: clarify state table ownership"
 - 删除“导出后 res:// 只读未解决”。
 - 删除“state_tables 仍在交互文件，容易混淆”（改为已澄清）。
 - 删除“旧版 tutorial_home_scene.json 保留”。
-- 保留“scene / both 真实切换的手动视觉验收”如果仍有淡入淡出未覆盖。
+- 删除 DATA_MAP §11 的“`scene / both` 真实 `change_scene_to_file` 未做 headless 自动化”；
+  Phase 4 已有 `tests/test_scene_switch_real.gd`。
+- 保留“淡入淡出 / 过渡文字仍需进游戏手动验收”，如果这部分仍未自动化。
 
 **Step 3: 新增技术债清理说明**
 
