@@ -119,19 +119,17 @@ __start__ → accidental_home → Accidental → __end__
   "mode": "object",
   "description": "悬停/观察描述",
   "content": "点击后的通用内容文本（先显示）",
-  "requires_skill": "侦查",
   "initially_hidden": false,
   "unlocked_text": "解锁后按钮文字",
   "states": [
 	{
-	  "if": [["bool", "kele", "==", false]],
+	  "if": [["bool", "home_investigated_spot", "==", false]],
 	  "text": "一张桌子",
 	  "actions": [
-		{"type": "set_flag", "kind": "bool", "name": "kele", "op": "set", "value": true}
+		{"type": "set_flag", "kind": "bool", "name": "home_investigated_spot", "op": "set", "value": true}
 	  ]
 	}
-  ],
-  "graph": { "nodes": [], "edges": [] }
+  ]
 }
 ```
 
@@ -168,22 +166,8 @@ __start__ → accidental_home → Accidental → __end__
 
 > 旧数据里的 `"kind": "flag"` 仍按 `bool` 兼容；编辑器保存新动作时会写成 `bool`。
 
-热点的**主动检定成功动作**：
-
-```json
-"desk": {
-  "requires_skill": "侦查",
-  "skill_success_actions": [
-	{"type": "set_flag", "kind": "bool", "name": "cola", "op": "set", "value": true}
-  ]
-}
-```
-
-- 点击热点本身**不会**触发检定；只有玩家在技能面板主动使用 `requires_skill` 并成功后才执行。
-- 如果成功时热点还没被点击过，动作先缓存，玩家首次点击、显示描述后再执行。
-- 支持 `show_text` / `set_flag` / `unlock_hotspot` / `play_dialogue` / `change_transition` / `leave_scene`。
-- `show_text` 在游戏里会停留约 1.2 秒再继续执行后续动作，保证“找到可乐”之类的文本先被看到。
-- 物品页有「主动检定成功动作」结构化编辑区，规则同上。
+热点的技能结果由 `skill_graphs` 驱动；旧的 `requires_skill` / `skill_success_actions` 字段已移除，
+点击热点本身**不会**触发检定。
 
 ### 交互图模式（`mode: "graph"`）
 
@@ -195,13 +179,12 @@ __start__ → accidental_home → Accidental → __end__
 
 ### 当前数据注意点
 
-- `coat` 的物件状态目前是 **0 条**，`coat_description` 状态表也是空的；点击外套会回退到 `content`。
-- `desk` 点击只显示“桌子上比较乱，打眼望过去没发现可乐，说不定你要找找”，**不会自动检定**。
-  玩家主动使用「侦查」成功后，`skill_success_actions` 先显示“你从杂乱的桌子上找到了可乐”，
-  短暂停留后再设置 `cola=true`，对话等待节点才会继续到“七夏打开了桌子上的袋子”。
+- 真实数据统一由物件状态驱动点击流程；`mode: "object"` 的热点不再携带 `graph`，
+  交互文件顶层也不再携带 `state_tables` / `functions`。
+- `coat` 的物件状态设置 `home_found_keys`，`machine` 的物件状态设置 `home_heard_message`。
+- `desk` 点击只显示状态文本，**不会自动检定**；检定结果由 `skill_graphs` 驱动。
 - 状态动作在编辑器的「物品」页里已经提供结构化控件（类型/变量/操作/值），不需要手写 JSON。
-- `requires_skill` / `initially_hidden` / `unlocked_text` 控制“主动检定成功后解锁热点”。
-- `skill_success_actions` 控制“主动检定成功时执行什么”，例如书桌找可乐。
+- `initially_hidden` / `unlocked_text` 只有配合 `unlock_hotspot` 动作时才有效。
 
 ## 4. `Text/States/*.json` — 状态变量定义
 
@@ -215,7 +198,7 @@ __start__ → accidental_home → Accidental → __end__
   "version": 1,
   "scene_id": "accidental_home",
   "variables": [
-	{"name": "kele", "type": "bool", "default": false, "description": ""}
+	{"name": "home_investigated_spot", "type": "bool", "default": false, "description": ""}
   ]
 }
 ```
@@ -226,7 +209,7 @@ __start__ → accidental_home → Accidental → __end__
 
 | 文件 | 变量 |
 |---|---|
-| `Text/States/accidental_home.json` | `kele`（bool，默认 false） |
+| `Text/States/accidental_home.json` | `cola`、`home_key`、`gun`、`message`、`home_investigated_spot`、`home_investigated_listen`（均为 bool，默认 false） |
 | `Text/States/Bunker.json` | `accepted_chip`、`found_hound_tracks`、`has_chip`、`heard_second_breath`、`saw_linlan_wound`、`trust` |
 | `Text/States/Accidental.json` | 空 |
 | `Text/GlobalStates.json` | 空 |
@@ -572,7 +555,6 @@ main.tscn (use_scene_flow = true)
 - 物品页的状态修改动作目前只支持 `bool / num / str`，`check` 类型仍需要手写或走技能检定动作。
 - 物品页的变量名已改为从「状态」页变量列表下拉选择；对话编辑器的 `set` 效果仍是手输（P1）。
 - 状态修改动作没有“条件式修改”（例如只在某条件下才设置），需要放在状态条件里。
-- 状态表（`state_tables`）仍留在交互文件，不在 `Text/States/`。
 - 旧版 `tutorial_home_scene.json` 仍保留，容易和 `tutorial_home_interactions.json` 混淆。
 - 场景/脚本目录尚未整理（`Scene`、`Dode`、`Sctipt`、`Text` 仍是当前结构）。
 - `scene / both` 的真实 `change_scene_to_file` 未做 headless 自动化（测试注入 `scene_changer` 验证逻辑）；

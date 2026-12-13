@@ -602,6 +602,9 @@ Project（项目） → Tools（工具） → 打开剧情编辑器
 
 ### 6.3 物件模式（`mode: "object"`）
 
+> `mode: "object"` 时 `graph` 不参与运行；同一热点不要同时维护物件状态和交互图两套逻辑，
+> 技能结果统一放在 `skill_graphs`。
+
 点击顺序：
 
 1. 先显示 `content`（通用点击文本；为空则用 `description`）。

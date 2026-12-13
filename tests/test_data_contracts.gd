@@ -5,6 +5,8 @@ extends RefCounted
 
 const INTERACTIONS := "res://Text/tutorial_home_interactions.json"
 const STATES := "res://Text/States/accidental_home.json"
+const STATE_DB := preload("res://addons/narrative_editor/Core/StateDatabase.gd")
+const STATE_VALIDATOR := preload("res://addons/narrative_editor/Core/StateValidator.gd")
 
 
 func run(t) -> void:
@@ -35,3 +37,11 @@ func run(t) -> void:
 
 	t.expect_false(data.has("state_tables"), "真实交互数据不再携带 state_tables")
 	t.expect_false(data.has("functions"), "真实交互数据不再携带 functions")
+
+	var db = STATE_DB.new()
+	db.load_for_scene("accidental_home", STATES)
+	db.scan_references("res://Text/Accidental home.json", INTERACTIONS)
+	var state_issues: Array = STATE_VALIDATOR.validate(db, db.refs)
+	for issue in state_issues:
+		t.expect_false(str(issue.get("code", "")) == "undefined_variable",
+			"真实数据没有未声明变量: " + str(issue.get("variable", "")))
