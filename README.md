@@ -281,8 +281,8 @@ show_text / skill_check / play_dialogue / set_flag / transition
 
 - 主 3D 场景较简；当前主要可玩内容是 `tutorial_home` 的 2D 调查房间。
 - 技能图内容仍需手写 JSON；技能配置编辑器只维护技能、资源和默认图 ID。
-- 角色资源通过 `CharacterDB.save_active()` 写回 `res://Text/Characters.json`。  
-  导出后的 `res://` 只读，正式发行前需要改为 `user://` 存档或资源覆盖层。
+- 角色资源运行时通过 `CharacterDB.save_runtime()` 写入 `user://character_state.json`；
+  `res://Text/Characters.json` 保留为作者默认数据，编辑器保存仍写回该文件。
 - `state_tables` 仍保存在交互文件里，不在 `Text/States/`。
 - 目录名 `Sctipt/`、`Dode/` 为历史命名，暂未整理。
 - 仓库暂未包含 `LICENSE` 文件；如需开源请补充许可证。

@@ -360,6 +360,17 @@ __start__ → accidental_home → Accidental → __end__
 | `Text/Characters.json` | 角色表（姓名、颜色、立绘、角色卡） | `CharacterDB`、角色编辑器 |
 | `Text/CoCData.json` | 97 个技能、28 个职业、技能基础值 | `CoCData`、角色创建、对话编辑器、物品编辑器技能下拉 |
 
+### 运行时持久化
+
+- `res://Text/Characters.json` 是**作者默认数据**，运行时只读。
+- 运行时资源改动（HP / MP / SAN / LUCK / 自定义资源）写入 `user://character_state.json`，
+  由 `CharacterDB.save_runtime()` 负责；文件只包含当前玩家角色。
+- 覆盖文件带 `version` 字段（当前 `1`）。版本不支持或 JSON 损坏时忽略覆盖层，
+  回退到 `res://Text/Characters.json` 的默认值，并输出 warning。
+- 写入失败（例如目录不存在）只 `push_warning`，不阻塞玩法。
+- 编辑器保存仍调用 `CharacterDB.save_active()` 写回 `res://Text/Characters.json`；
+  `Engine.is_editor_hint()` 下不会读取运行时覆盖层，避免编辑器显示游玩数据。
+
 ## 7. 旧版 / 备份
 
 | 文件 | 状态 |

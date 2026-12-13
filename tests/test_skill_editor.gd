@@ -52,6 +52,8 @@ func run(t) -> void:
 	t.expect_true((editor.get("_form") as VBoxContainer).get_child_count() > 0, "默认构建技能表单")
 	editor.call("select_skill", "侦查")
 	t.expect(editor.get("_selected_id"), "侦查", "选中技能")
+	t.expect_true(_collect_labels(editor.get("_form")).contains("user://"),
+		"资源提示说明运行时写入 user://")
 
 	# 修改模式/消耗并保存。
 	var data: Dictionary = editor.get("_data")
@@ -94,3 +96,12 @@ func run(t) -> void:
 	CharacterDB.reload_from_disk()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_SKILLS))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_CHARS))
+
+
+func _collect_labels(node: Node) -> String:
+	var text := ""
+	for child in node.get_children():
+		if child is Label:
+			text += (child as Label).text + "\n"
+		text += _collect_labels(child)
+	return text

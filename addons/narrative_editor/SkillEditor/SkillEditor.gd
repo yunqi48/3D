@@ -345,7 +345,7 @@ func _build_resources() -> void:
 	if sheet == null:
 		_form.add_child(_hint("当前没有玩家角色卡，无法编辑资源。"))
 		return
-	_form.add_child(_hint("资源写入角色卡；点「保存」后通过 CharacterDB.save_active() 落盘。"))
+	_form.add_child(_hint("资源写入角色卡默认数据；编辑器保存调用 save_active()。运行时消耗写入 user://，由 save_runtime() 负责。"))
 	var names: Array = ["HP", "MP", "SAN", "LUCK"]
 	for name in sheet.resources().keys():
 		if not names.has(str(name)):
