@@ -36,11 +36,12 @@
       "occupation": "作家",
       "point_formula": 0.0,
       "resources": {
-        "HP": 12,
-        "MP": 12
+        "HP": 12.0,
+        "MP": 12.0
       },
       "skills": {
-        "侦查": 60.0
+        "侦查": 60.0,
+        "聆听": 80
       },
       "system": "coc7e"
     }
