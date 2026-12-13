@@ -53,8 +53,8 @@ signal exploration_cancelled(session_id: int, reason: String)
 
 ## 面板加载完后自动播放的入口；留空则由外部显式调用 start_dialogue
 @export var auto_start_entry: String = ""
-## 对话数据文件（换文件时改这里，或调用 load_dialogue_file）
-@export_file("*.json") var dialogue_path: String = "res://Text/Text.json"
+## 对话数据文件；默认留空，由场景流（SceneDirector / TransitionController）在运行时加载。
+@export_file("*.json") var dialogue_path: String = ""
 
 ## 当前加载的对话文件（调试/换文件用）
 var current_dialogue_path: String = ""
@@ -100,7 +100,8 @@ func _ready() -> void:
 	$DialogueBox/Margin/VBox/Line/SpeakerText.text = ""
 	$DialogueBox/Margin/VBox/Line/SpeakText.text = ""
 	GameState.state_changed.connect(_on_state_changed)
-	load_dialogue_file(dialogue_path)
+	if not dialogue_path.strip_edges().is_empty():
+		load_dialogue_file(dialogue_path)
 	if not auto_start_entry.is_empty() and not dialogues.is_empty():
 		start_dialogue(auto_start_entry)
 

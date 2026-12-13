@@ -56,6 +56,12 @@ func run(t) -> void:
 	bad_main.director.free()
 	bad_main.free()
 	bad_panel.free()
+
+	var panel_scene = load("res://Scene/mainpanle.tscn").instantiate()
+	panel_scene._ready()
+	t.expect(panel_scene.get("dialogue_path"), "", "对话面板不再默认加载 Text.json")
+	t.expect_false(panel_scene.is_active(), "空默认路径不启动对话")
+	panel_scene.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_SCENES))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_BAD))
 
