@@ -7,6 +7,7 @@ const INTERACTIONS := "res://Text/tutorial_home_interactions.json"
 const STATES := "res://Text/States/accidental_home.json"
 const STATE_DB := preload("res://addons/narrative_editor/Core/StateDatabase.gd")
 const STATE_VALIDATOR := preload("res://addons/narrative_editor/Core/StateValidator.gd")
+const VALIDATOR := preload("res://addons/narrative_editor/Core/InteractionValidator.gd")
 
 
 func run(t) -> void:
@@ -45,3 +46,10 @@ func run(t) -> void:
 	for issue in state_issues:
 		t.expect_false(str(issue.get("code", "")) == "undefined_variable",
 			"真实数据没有未声明变量: " + str(issue.get("variable", "")))
+
+	var issues: Array = VALIDATOR.validate(data)
+	var errors: Array = []
+	for item in issues:
+		if str(item.get("level", "")) == "error":
+			errors.append(item)
+	t.expect(errors.size(), 0, "真实交互数据无错误: " + str(errors))

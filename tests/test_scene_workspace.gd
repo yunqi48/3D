@@ -61,7 +61,9 @@ func run(t) -> void:
 	workspace.discard_changes()
 
 	# M5：统一校验入口
-	var issues = workspace.call("validate_all")
-	t.expect_true(issues is Array, "validate_all 返回问题数组")
+	var all: Array = workspace.validate_all()
+	t.expect_true(all is Array, "工作区校验返回数组")
+	for item in all:
+		t.expect_true(item.has("domain"), "校验问题带 domain")
 
 	workspace.free()
