@@ -13,7 +13,6 @@
 Text/
   Scenes.json                      场景总索引（场景管理器编辑，运行时 SceneDirector 读取）
   tutorial_home_interactions.json  accidental_home 的物件/交互数据（物品页编辑，tutorial_home 读取）
-  tutorial_home_scene.json         旧版场景交互数据（仅旧编辑器使用，运行时不再读取）
   GlobalStates.json                全局变量定义（空）
   States/
 	Bunker.json                    Bunker 场景变量定义（归档，不参与当前场景流）
@@ -374,11 +373,10 @@ __start__ → accidental_home → Accidental → __end__
 - 编辑器保存仍调用 `CharacterDB.save_active()` 写回 `res://Text/Characters.json`；
   `Engine.is_editor_hint()` 下不会读取运行时覆盖层，避免编辑器显示游玩数据。
 
-## 7. 旧版 / 备份
+## 7. 备份
 
 | 文件 | 状态 |
 |---|---|
-| `Text/tutorial_home_scene.json` | **旧版**场景交互数据，只被旧 `addons/dialogue_graph/scene_interaction_editor.gd` 读写；运行时和 `tutorial_home.gd` 不读它 |
 | `Text/Backups/` | 迁移备份，不参与运行，已加入 `.gitignore` |
 
 ## 8. 数据关系图
@@ -569,7 +567,6 @@ main.tscn（场景流唯一入口）
 - 物品页的状态修改动作目前只支持 `bool / num / str`，`check` 类型仍需要手写或走技能检定动作。
 - 物品页的变量名已改为从「状态」页变量列表下拉选择；对话编辑器的 `set` 效果仍是手输（P1）。
 - 状态修改动作没有“条件式修改”（例如只在某条件下才设置），需要放在状态条件里。
-- 旧版 `tutorial_home_scene.json` 仍保留，容易和 `tutorial_home_interactions.json` 混淆。
 - 场景/脚本目录尚未整理（`Scene`、`Dode`、`Sctipt`、`Text` 仍是当前结构）。
 - `scene / both` 的真实 `change_scene_to_file` 未做 headless 自动化（测试注入 `scene_changer` 验证逻辑）；
   淡入淡出、过渡文字与场景重入仍需进游戏手动验收。

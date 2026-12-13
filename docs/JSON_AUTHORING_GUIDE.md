@@ -1198,9 +1198,8 @@ Project（项目） → Tools（工具） → 打开剧情编辑器
 7. **自动探索没有“结束探索”按钮**：出口按“假 → 真”的变化触发；进入时已满足的带条件出口不会重播。
 8. **自动探索的 `default_link` 是可选的**：只用于旧的主动结算 API；常规玩法请用热点动作或转场收束。
 9. **`target_type = scene / both` 的真实切场景**没有 headless 自动化，需进游戏手动验收。
-10. **旧文件 `Text/tutorial_home_scene.json`** 只被旧编辑器读写，运行时和 `tutorial_home.gd` 不读它；新数据请写 `tutorial_home_interactions.json`。
-11. **转场数组顺序就是优先级**：同一个 `from` 有多条转场时，`SceneDirector` 取第一条 `if` 成立的。
-12. **`DialogueName` 必须全局唯一**：重命名节点后记得检查所有 `links` / `success` / `failure` / `transition` 引用。
+10. **转场数组顺序就是优先级**：同一个 `from` 有多条转场时，`SceneDirector` 取第一条 `if` 成立的。
+11. **`DialogueName` 必须全局唯一**：重命名节点后记得检查所有 `links` / `success` / `failure` / `transition` 引用。
 
 ---
 

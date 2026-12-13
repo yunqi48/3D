@@ -24,7 +24,6 @@ const TESTS := [
 	"res://tests/test_tutorial_home.gd",
 	"res://tests/test_tutorial_objective.gd",
 	"res://tests/test_skill_success_actions.gd",
-	"res://tests/test_scene_interaction_editor.gd",
 	"res://tests/test_interaction_graph.gd",
 	"res://tests/test_state_table.gd",
 	"res://tests/test_interaction_runner.gd",
