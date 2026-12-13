@@ -16,6 +16,7 @@ const STATE_EDITOR := preload("res://addons/narrative_editor/SceneWorkspace/Stat
 const LOG := preload("res://addons/narrative_editor/Core/EditorLog.gd")
 const VALIDATION_SERVICE := preload("res://addons/narrative_editor/Core/ValidationService.gd")
 const SCENE_VALIDATOR := preload("res://addons/narrative_editor/Core/SceneValidator.gd")
+const INTERACTION_VALIDATOR := preload("res://addons/narrative_editor/Core/InteractionValidator.gd")
 
 var current_scene_id := ""
 var dirty := false
@@ -350,6 +351,16 @@ func validate_all() -> Array:
 	var interaction_issues: Array = []
 	if context != null and not context.interaction_path().is_empty() and _interaction_editor != null and _interaction_editor.has_method("validate_current"):
 		interaction_issues = _interaction_editor.validate_current()
+	if context != null and context.db != null and _interaction_editor != null:
+		var known_transitions: Array = []
+		for tr in context.db.transitions:
+			if tr is Dictionary:
+				var tid := str(tr.get("transition_id", "")).strip_edges()
+				if tid.is_empty():
+					tid = str(tr.get("from", "")) + "->" + str(tr.get("to", ""))
+				known_transitions.append(tid)
+		interaction_issues.append_array(INTERACTION_VALIDATOR.validate_transition_refs(
+			_interaction_editor.get("data"), known_transitions))
 	var state_issues: Array = _state_editor.validate_current() if _state_editor != null and _state_editor.has_method("validate_current") else []
 	return VALIDATION_SERVICE.collect(scene_issues, dialogue_issues, interaction_issues, state_issues)
 

@@ -142,3 +142,30 @@ func run(t) -> void:
 	var conflict_issues: Array = VALIDATOR.validate(conflict)
 	t.expect_has_issue(conflict_issues, "mode_object_with_graph", "object + graph 冲突")
 	t.expect_has_issue(conflict_issues, "mode_graph_with_states", "graph + states 冲突")
+
+	var transition_data := {
+		"hotspots": {
+			"door": {
+				"mode": "object",
+				"states": [{"default": true, "text": "x", "actions": [
+					{"type": "change_transition", "transition_id": "missing_action"},
+				]}],
+				"skill_graphs": {
+					"侦查": {
+						"nodes": [
+							{"id": "evt", "type": "hotspot_event"},
+							{"id": "go", "type": "change_transition", "transition_id": "missing_node"},
+							{"id": "end", "type": "end"},
+						],
+						"edges": [
+							{"from": "evt", "from_pin": "exec", "to": "go", "to_pin": "exec"},
+							{"from": "go", "from_pin": "exec", "to": "end", "to_pin": "exec"},
+						],
+					},
+				},
+			},
+		},
+	}
+	var ref_issues: Array = VALIDATOR.validate_transition_refs(transition_data, ["leave_home"])
+	t.expect_has_issue(ref_issues, "unknown_transition_action", "动作引用未知转场")
+	t.expect_has_issue(ref_issues, "unknown_transition_node", "技能图节点引用未知转场")

@@ -170,13 +170,82 @@ static func _validate_conditions(conds, target: String, issues: Array) -> void:
 
 
 static func _node_count(graph) -> int:
-	if graph is Dictionary and graph.get("nodes", []) is Array:
-		return graph["nodes"].size()
+	if graph is Dictionary:
+		var nodes = graph.get("nodes", [])
+		if nodes is Array:
+			return nodes.size()
 	return 0
 
 
 static func _array_size(value) -> int:
 	return value.size() if value is Array else 0
+
+
+## 校验交互数据里引用的 transition_id 是否都存在于场景转场表。
+## 覆盖：状态动作、热点图、热点技能图、顶层技能图。
+static func validate_transition_refs(data: Dictionary, known_ids: Array) -> Array:
+	var issues: Array = []
+	if not (data is Dictionary):
+		return issues
+	var known := {}
+	for id in known_ids:
+		known[str(id)] = true
+
+	var hotspots = data.get("hotspots", {})
+	if hotspots is Dictionary:
+		for hotspot_id in hotspots.keys():
+			var hs = hotspots[hotspot_id]
+			if not (hs is Dictionary):
+				continue
+			var states = hs.get("states", [])
+			if states is Array:
+				for row in states:
+					if not (row is Dictionary):
+						continue
+					var actions = row.get("actions", [])
+					if not (actions is Array):
+						continue
+					for action in actions:
+						if action is Dictionary and str(action.get("type", "")) == "change_transition":
+							_check_transition(str(action.get("transition_id", "")),
+								"hotspot:%s/action" % hotspot_id, "action", known, issues)
+			_collect_graph_transitions(hs.get("graph", {}),
+				"hotspot:%s/graph" % hotspot_id, known, issues)
+			var skill_graphs = hs.get("skill_graphs", {})
+			if skill_graphs is Dictionary:
+				for skill_id in skill_graphs.keys():
+					_collect_graph_transitions(skill_graphs[skill_id],
+						"hotspot:%s/skill:%s" % [hotspot_id, str(skill_id)], known, issues)
+
+	var top = data.get("skill_graphs", {})
+	if top is Dictionary:
+		for graph_id in top.keys():
+			_collect_graph_transitions(top[graph_id],
+				"skill_graph:" + str(graph_id), known, issues)
+	return issues
+
+
+static func _collect_graph_transitions(graph, target: String, known: Dictionary, issues: Array) -> void:
+	if not (graph is Dictionary):
+		return
+	var nodes = graph.get("nodes", [])
+	if not (nodes is Array):
+		return
+	for node in nodes:
+		if node is Dictionary and str(node.get("type", "")) == "change_transition":
+			_check_transition(str(node.get("transition_id", "")),
+				target, "node", known, issues)
+
+
+static func _check_transition(transition_id: String, target: String, kind: String,
+		known: Dictionary, issues: Array) -> void:
+	var id := transition_id.strip_edges()
+	if id.is_empty():
+		return
+	if known.has(id):
+		return
+	var code := "unknown_transition_node" if kind == "node" else "unknown_transition_action"
+	_add(issues, "error", code, target, "引用了不存在的转场: " + id)
 
 
 static func _add(issues: Array, level: String, code: String, target: String, message: String) -> void:
