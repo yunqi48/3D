@@ -16,10 +16,10 @@ Text/
   tutorial_home_scene.json         旧版场景交互数据（仅旧编辑器使用，运行时不再读取）
   GlobalStates.json                全局变量定义（空）
   States/
-	Bunker.json                    Bunker 场景变量定义
+	Bunker.json                    Bunker 场景变量定义（归档，不参与当前场景流）
 	Accidental.json                Accidental 场景变量定义（空）
 	accidental_home.json           accidental_home 场景变量定义（当前只有 cola_taken）
-  Text.json                        Bunker 主线对话（63 条）
+  Text.json                        Bunker 主线对话（63 条，归档，不参与当前场景流）
   Accidental home.json             教程室内对话（6 条）
   Accidental discharge of firearms.json  出门后剧情对话（3 条）
   DialogueTemplate.json            对话模板示例（当前未被运行时引用）
@@ -29,10 +29,13 @@ Text/
   Backups/                         迁移备份（不参与运行）
 ```
 
-当前主场景设置：`Scene/main.tscn` 里 `use_scene_flow = true`，所以运行主场景会走
+主场景 `Scene/main.tscn` 始终由场景流驱动：运行主场景会走
 `SceneDirector → Scenes.json → __start__ → accidental_home → Accidental → __end__`。
+没有 `use_scene_flow` 开关，也没有 Bunker 回退入口；场景流配置错误时 `Main.gd` 直接报错。
 
-`Bunker` 不在当前场景流里，但它的对话和状态定义仍然保留。
+`Bunker` 不在当前场景流里：`Text/Text.json` 与 `Text/States/Bunker.json` 保留为**归档数据**，
+运行时不再读取。编辑器插件里的默认 `Text.json`（`SceneDatabase.DEFAULT_DIALOGUE`、
+`dialogue_editor.gd`）只影响“新建场景”的默认值，不影响启动。
 
 ## 2. `Text/Scenes.json` — 场景总索引
 
@@ -47,8 +50,8 @@ Text/
 | `Accidental` | `res://Text/Accidental discharge of firearms.json` | 空 | `res://Text/States/Accidental.json` |
 | `accidental_home` | `res://Text/Accidental home.json` | `res://Text/tutorial_home_interactions.json` | `res://Text/States/accidental_home.json` |
 
-`Bunker` 已从场景索引移除；`Text/Text.json` 与 `Text/States/Bunker.json` 仍保留，
-仅作为 `Main.gd` 在 `use_scene_flow = false` 时的旧入口数据。
+`Bunker` 已从场景索引移除；`Text/Text.json` 与 `Text/States/Bunker.json` 保留为**归档数据**，
+不在 `Scenes.json`，运行时不再读取。
 
 当前转场：
 
@@ -226,7 +229,7 @@ __start__ → accidental_home → Accidental → __end__
 
 | 文件 | 条数 | 用途 | 读取者 |
 |---|---|---|---|
-| `Text/Text.json` | 63 | Bunker 主线 | 主场景 `Mainpanle`、`Main.gd` |
+| `Text/Text.json` | 63 | Bunker 主线（归档，不在当前场景流） | 无运行时读取；仅作编辑器“新建场景”默认值 |
 | `Text/Accidental home.json` | 6 | 教程室内对话 | `tutorial_home.gd` 的 `home_dialogue_path` |
 | `Text/Accidental discharge of firearms.json` | 3 | 出门后剧情 | `Scenes.json` 的 `Accidental` 场景（门转场 `leave_home` 经 `TransitionController` 进入） |
 | `Text/DialogueTemplate.json` | 5 | 模板示例 | 当前未被运行时引用 |
@@ -396,7 +399,7 @@ Scenes.json
 运行时：
 
 ```
-main.tscn (use_scene_flow = true)
+main.tscn（场景流唯一入口）
   → SceneDirector 读 Scenes.json
   → accidental_home：change_scene_to_file(tutorial_home.tscn)
   → tutorial_home 读取 interactions + states + dialogue

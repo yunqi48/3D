@@ -8,7 +8,7 @@
 - 全局技能鉴定系统（Tab 技能 HUD、点击/拖动使用、资源消耗）
 - 数据和编辑器两套可独立运行的 JSON 管线
 
-当前主场景是 `Scene/main.tscn`，启用场景流后会进入 `Scene/tutorial_home.tscn` 的教程房间。
+当前主场景是 `Scene/main.tscn`，始终由场景流驱动，从 `Text/Scenes.json` 开始节点进入 `Scene/tutorial_home.tscn` 的教程房间。
 
 ---
 
@@ -284,6 +284,7 @@ show_text / skill_check / play_dialogue / set_flag / transition
 - 角色资源运行时通过 `CharacterDB.save_runtime()` 写入 `user://character_state.json`；
   `res://Text/Characters.json` 保留为作者默认数据，编辑器保存仍写回该文件。
 - `state_tables` 仍保存在交互文件里，不在 `Text/States/`。
+- Bunker 数据（`Text/Text.json`、`Text/States/Bunker.json`）保留为归档，不参与当前场景流。
 - 目录名 `Sctipt/`、`Dode/` 为历史命名，暂未整理。
 - 仓库暂未包含 `LICENSE` 文件；如需开源请补充许可证。
 
