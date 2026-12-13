@@ -36,6 +36,14 @@ Text/
 运行时不再读取。编辑器插件里的默认 `Text.json`（`SceneDatabase.DEFAULT_DIALOGUE`、
 `dialogue_editor.gd`）只影响“新建场景”的默认值，不影响启动。
 
+### 五阶段技术债清理后的边界
+
+- **数据**：`res://Text/*` 是作者默认数据；`Text/States/*` 只定义变量；交互文件承载热点、交互图与 `state_tables`。
+- **校验**：`InteractionValidator` 覆盖 `states[].actions`、`skill_graphs`、模式冲突与未知 `transition_id`；工作区「校验全部」汇总结果。
+- **存档**：运行时资源写入 `user://character_state.json`（版本化覆盖层）；编辑器保存仍写 `res://Text/Characters.json`。
+- **启动**：`Scene/main.tscn` → `SceneDirector` → `Text/Scenes.json` 是唯一入口，配置错误直接报错。
+- **测试**：`tests/run_tests.gd` 分「机制 / 数据契约 / 真实流程」；真实场景切换由 `tests/test_scene_switch_real.gd` 覆盖。
+
 ## 2. `Text/Scenes.json` — 场景总索引
 
 **编辑**：剧情编辑器 → 场景管理器（`SceneDatabase` / `SceneEditor`）
@@ -574,8 +582,7 @@ main.tscn（场景流唯一入口）
 - 物品页的变量名已改为从「状态」页变量列表下拉选择；对话编辑器的 `set` 效果仍是手输（P1）。
 - 状态修改动作没有“条件式修改”（例如只在某条件下才设置），需要放在状态条件里。
 - 场景/脚本目录尚未整理（`Scene`、`Dode`、`Sctipt`、`Text` 仍是当前结构）。
-- `scene / both` 的真实 `change_scene_to_file` 未做 headless 自动化（测试注入 `scene_changer` 验证逻辑）；
-  淡入淡出、过渡文字与场景重入仍需进游戏手动验收。
+- 淡入淡出、过渡文字与场景重入仍需进游戏手动验收（真实 `change_scene_to_file` 已由 `tests/test_scene_switch_real.gd` 覆盖）。
 
 ## 12. 全局技能鉴定系统
 

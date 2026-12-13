@@ -75,9 +75,10 @@ Windows 示例（把路径换成自己的 Godot 可执行文件）：
   --headless --path . --script res://tests/run_tests.gd
 ```
 
-当前基线：`checks=1108 failures=0`，`ALL TESTS PASSED`。
+当前基线：`checks=1173 failures=0`，`ALL TESTS PASSED`。
 
-测试位于 `tests/`，入口是 `tests/run_tests.gd`；新增测试需要加入它的 `TESTS` 数组。
+测试位于 `tests/`，入口是 `tests/run_tests.gd`，分「机制 / 数据契约 / 真实流程」三组；
+新增测试需要加入对应的 `MECHANISM_TESTS` / `CONTRACT_TESTS` / `INTEGRATION_TESTS` 数组。
 
 ---
 
@@ -145,8 +146,8 @@ docs/                          数据地图、制作指南、设计与实施计�
 
 - `hotspots`：热点，支持 `mode: "object"` 状态列表或 `mode: "graph"` 交互图
 - `skill_graphs`：技能图（顶层默认图，或挂在热点下的目标图）
-- `functions`：交互图函数
-- `state_tables`：条件 → 文本状态表
+- `functions`：交互图函数（可选能力；当前真实数据没有）
+- `state_tables`：条件 → 文本状态表（交互图展示表；当前真实数据没有）
 - `meta`：目标、提示、对话路径等场景脚本配置
 
 运行时由 `Sctipt/SceneInteraction/InteractionRunner.gd` 解释执行。
@@ -283,7 +284,7 @@ show_text / skill_check / play_dialogue / set_flag / transition
 - 技能图内容仍需手写 JSON；技能配置编辑器只维护技能、资源和默认图 ID。
 - 角色资源运行时通过 `CharacterDB.save_runtime()` 写入 `user://character_state.json`；
   `res://Text/Characters.json` 保留为作者默认数据，编辑器保存仍写回该文件。
-- `state_tables` 仍保存在交互文件里，不在 `Text/States/`。
+- `state_tables` 是交互图展示表，归属交互文件；`Text/States/` 只放变量定义。
 - Bunker 数据（`Text/Text.json`、`Text/States/Bunker.json`）保留为归档，不参与当前场景流。
 - 目录名 `Sctipt/`、`Dode/` 为历史命名，暂未整理。
 - 仓库暂未包含 `LICENSE` 文件；如需开源请补充许可证。

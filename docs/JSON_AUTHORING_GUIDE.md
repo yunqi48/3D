@@ -1044,12 +1044,12 @@ Project（项目） → Tools（工具） → 打开剧情编辑器
 ### 9.1 全程测试
 
 ```bash
-"D:/Software/新建文件夹/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe" \
+"D:/Software/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe" \
   --headless --path "D:/Project/GodotProject/3D" \
   --script res://tests/run_tests.gd
 ```
 
-截至 2026-12-03 基线：**651 checks / 0 failures**。
+截至 2026-12-13 基线：**1173 checks / 0 failures**。
 
 ### 9.2 编辑器校验
 
@@ -1199,7 +1199,7 @@ Project（项目） → Tools（工具） → 打开剧情编辑器
 6. **等待分支的“已满足即跳过”**：进入等待节点时 bool 已为 true 会立即跳转；需要“本次点击”语义时先重置 bool。
 7. **自动探索没有“结束探索”按钮**：出口按“假 → 真”的变化触发；进入时已满足的带条件出口不会重播。
 8. **自动探索的 `default_link` 是可选的**：只用于旧的主动结算 API；常规玩法请用热点动作或转场收束。
-9. **`target_type = scene / both` 的真实切场景**没有 headless 自动化，需进游戏手动验收。
+9. **`target_type = scene / both`** 的真实切场景已由 `tests/test_scene_switch_real.gd` 覆盖；淡入淡出与过渡文字仍需进游戏手动验收。
 10. **转场数组顺序就是优先级**：同一个 `from` 有多条转场时，`SceneDirector` 取第一条 `if` 成立的。
 11. **`DialogueName` 必须全局唯一**：重命名节点后记得检查所有 `links` / `success` / `failure` / `transition` 引用。
 
