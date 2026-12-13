@@ -65,6 +65,7 @@ const TESTS := [
 	"res://tests/test_data_contracts.gd",
 	"res://tests/test_character_overlay.gd",
 	"res://tests/test_async_runner.gd",
+	"res://tests/test_scene_switch_real.gd",
 	"res://tests/test_main_boot.gd",
 ]
 
